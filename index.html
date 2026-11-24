@@ -1,0 +1,1659 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Niebla en Toledo</title>
+<meta name="description" content="Probabilidad horaria de niebla en Toledo a 7 días y ventana fotográfica: luz, techo de la inversión y mirador recomendado para cada madrugada.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b6b8c'/%3E%3Cg stroke='%23fff' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M7 13h18M5 19h14M9 25h16'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: panel de instrumento — cabecera, veredicto, cámara en directo, curva 7 días, factores, noche a noche */
+:root {
+  --bg: #eef1f3;
+  --surface: #ffffff;
+  --surface-2: #f6f8f9;
+  --fg: #16202a;
+  --muted: #5d6d7a;
+  --faint: #8798a4;
+  --line: #d5dde2;
+  --line-strong: #bac6ce;
+  --accent: #2b6b8c;
+  --accent-soft: #dceaf1;
+  --r0: #6f8694;
+  --r1: #3f8f93;
+  --r2: #b8842a;
+  --r3: #a9512f;
+  --r4: #8a2d41;
+  --shadow: 0 1px 2px rgba(22,32,42,.06), 0 8px 24px -16px rgba(22,32,42,.3);
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151b; --surface: #18222a; --surface-2: #121b22;
+    --fg: #e4ebf0; --muted: #9aacb8; --faint: #70828e;
+    --line: #27343d; --line-strong: #3a4a55;
+    --accent: #5fa8c9; --accent-soft: #1b2f3b;
+    --r0: #7b929f; --r1: #4fa8ab; --r2: #d8a23c; --r3: #d2704a; --r4: #c05069;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -18px rgba(0,0,0,.9);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151b; --surface: #18222a; --surface-2: #121b22;
+  --fg: #e4ebf0; --muted: #9aacb8; --faint: #70828e;
+  --line: #27343d; --line-strong: #3a4a55;
+  --accent: #5fa8c9; --accent-soft: #1b2f3b;
+  --r0: #7b929f; --r1: #4fa8ab; --r2: #d8a23c; --r3: #d2704a; --r4: #c05069;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -18px rgba(0,0,0,.9);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--sans); font-size: 15px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1020px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+  display: flex; flex-direction: column; gap: 22px;
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 600; letter-spacing: -.012em; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.02rem; }
+p { margin: 0; }
+.eyebrow { font: 500 .685rem/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+
+/* ---------- cabecera ---------- */
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 24px; justify-content: space-between; }
+header.top .sub { color: var(--muted); font-size: .9rem; margin-top: 3px; max-width: 58ch; }
+.head-side { display: flex; align-items: center; gap: 10px; }
+#stamp { font: 400 .72rem/1.3 var(--mono); color: var(--faint); text-align: right; }
+button.ghost {
+  font: 500 .8rem var(--sans); color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: 7px; padding: 7px 12px; cursor: pointer;
+}
+button.ghost:hover { background: var(--surface-2); border-color: var(--accent); }
+button.ghost:disabled { opacity: .5; cursor: progress; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* conmutador de rango */
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.seg button {
+  font: 500 .78rem var(--sans); border: 0; background: var(--surface); color: var(--muted);
+  padding: 6px 13px; cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+/* ---------- veredicto ---------- */
+.verdict {
+  background: var(--surface); border: 1px solid var(--line);
+  border-left: 5px solid var(--risk, var(--r0)); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 20px 22px;
+  display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 8px 28px; align-items: center;
+}
+.gauge { display: flex; align-items: baseline; gap: 6px; }
+.gauge b { font: 500 3.4rem/1 var(--mono); color: var(--risk, var(--fg)); letter-spacing: -.03em; }
+.gauge span { font: 500 1.1rem var(--mono); color: var(--risk, var(--fg)); }
+.verdict-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.verdict h2 { color: var(--risk, var(--fg)); }
+.verdict .detail { color: var(--muted); font-size: .92rem; }
+
+/* ---------- tarjetas ---------- */
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 18px 20px; min-width: 0;
+}
+.card > header { display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.card h2 + p { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+
+/* ---------- cámara ---------- */
+.cam { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.cam figure { margin: 0; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.cam-frame {
+  position: relative; display: block; border-radius: 9px; overflow: hidden;
+  border: 1px solid var(--line-strong); background: var(--surface-2); aspect-ratio: 450 / 264;
+}
+.cam-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cam-frame .play {
+  position: absolute; inset: auto 10px 10px auto; background: rgba(16,24,32,.78); color: #fff;
+  font: 500 .74rem var(--sans); padding: 5px 10px; border-radius: 6px; backdrop-filter: blur(3px);
+}
+.cam figcaption { font: 400 .76rem var(--mono); color: var(--faint); }
+.strip { margin-top: 10px; }
+.strip .eyebrow { margin-bottom: 6px; }
+.thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.thumbs button {
+  flex: 0 0 auto; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: var(--surface-2); cursor: pointer; overflow: hidden; line-height: 0; position: relative;
+}
+.thumbs button[aria-pressed="true"] { border-color: var(--accent); border-width: 2px; }
+.thumbs img { display: block; width: 76px; height: 45px; object-fit: cover; }
+.thumbs .at {
+  position: absolute; inset: auto 0 0 0; background: rgba(16,24,32,.72); color: #fff;
+  font: 400 .62rem/1.5 var(--mono); text-align: center;
+}
+.cam-live-back { align-self: flex-start; }
+.cam-read { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cam-read p { font-size: .88rem; color: var(--muted); }
+.cam-read .big { font: 500 1.05rem var(--sans); color: var(--fg); }
+
+/* ---------- observación AEMET ---------- */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.aemet-intro { font-size: .88rem; color: var(--muted); max-width: 72ch; }
+.aemet-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.aemet-form input {
+  flex: 1 1 260px; min-width: 0; font: 400 .85rem var(--mono);
+  color: var(--fg); background: var(--surface-2);
+  border: 1px solid var(--line-strong); border-radius: 7px; padding: 8px 11px;
+}
+.aemet-msg { margin-top: 10px; font-size: .85rem; color: var(--r3); }
+.aemet-msg.ok { color: var(--r1); }
+.obs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
+.obs .cell {
+  border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; background: var(--surface-2);
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+}
+.obs .cell.lead { border-color: var(--risk, var(--line-strong)); border-left-width: 3px; }
+.obs .k { font: 500 .68rem/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.obs .v { font: 500 1.3rem var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.obs .cell.lead .v { color: var(--risk, var(--fg)); }
+.contrast { margin-top: 14px; font-size: .89rem; color: var(--fg); }
+.aemet-src { margin-top: 6px; font: 400 .74rem var(--mono); color: var(--faint); }
+
+/* ---------- gráfico ---------- */
+.chart-box { overflow-x: auto; }
+svg.chart { display: block; width: 100%; min-width: 600px; height: auto; touch-action: pan-y; }
+svg.chart text { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: .76rem; color: var(--muted); }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* ---------- factores ---------- */
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 22px; }
+.factor { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.factor:last-child { border-bottom: 0; }
+.factor .name { font-size: .87rem; }
+.factor .val { font: 500 .87rem var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.factor .track { display: block; grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; margin-top: 5px; }
+.factor .fill { display: block; height: 100%; min-width: 2px; background: var(--accent); border-radius: 2px; }
+.factor .note { grid-column: 1 / -1; font-size: .76rem; color: var(--faint); margin-top: 3px; }
+
+/* ---------- modelos ---------- */
+.models { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.model {
+  border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px;
+  background: var(--surface-2); display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.model .mname { font: 500 .8rem var(--sans); }
+.model .mres { font: 400 .72rem var(--mono); color: var(--faint); }
+.model .mval { font: 500 1.35rem var(--mono); color: var(--risk, var(--fg)); letter-spacing: -.02em; }
+
+/* ---------- semana ---------- */
+.nights { display: grid; grid-template-columns: repeat(auto-fit, minmax(152px, 1fr)); gap: 12px; }
+.night {
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-top: 3px solid var(--risk, var(--r0)); border-radius: 10px; padding: 12px 13px;
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+}
+.night .when { font: 500 .78rem var(--mono); color: var(--muted); }
+.night .pct { font: 500 1.65rem/1.1 var(--mono); color: var(--risk, var(--fg)); letter-spacing: -.02em; }
+.night .lbl { font-size: .8rem; }
+.night .peak { font: 400 .74rem var(--mono); color: var(--faint); }
+.night .agree { font: 400 .74rem var(--mono); color: var(--faint); }
+.night .shotline {
+  margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--line-strong);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.night .shotline .sp { font: 500 .78rem var(--mono); color: var(--accent); }
+.night .shotline .sw { font: 400 .73rem var(--mono); color: var(--faint); }
+.night .shotline .sx { font-size: .76rem; color: var(--muted); }
+.night.pick { box-shadow: 0 0 0 2px var(--accent) inset; }
+
+/* ---------- modo fotógrafo ---------- */
+.shot {
+  background: var(--surface); border: 1px solid var(--line);
+  border-left: 5px solid var(--risk, var(--r0)); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 20px 22px;
+}
+.shot > header { display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.shot-main { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 10px 28px; align-items: center; }
+.shot-score { display: flex; flex-direction: column; align-items: flex-start; }
+.shot-score b { font: 500 3.4rem/1 var(--mono); color: var(--risk, var(--fg)); letter-spacing: -.03em; }
+.shot-score .cap { font: 500 .66rem/1.2 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
+.shot-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.shot-body h3 { font-size: 1.02rem; color: var(--risk, var(--fg)); }
+.shot-body .when { font: 500 .88rem var(--mono); color: var(--fg); }
+.shot-body .detail { color: var(--muted); font-size: .9rem; }
+.shot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 10px; margin-top: 16px; }
+.shot-grid .cell {
+  border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; background: var(--surface-2);
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+}
+.shot-grid .k { font: 500 .66rem/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.shot-grid .v { font: 500 1.05rem var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.shot-grid .s { font-size: .76rem; color: var(--muted); }
+.spot {
+  margin-top: 14px; border: 1px solid var(--line-strong); border-radius: 9px;
+  padding: 11px 13px; background: var(--accent-soft);
+  display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
+}
+.spot .sname { font: 500 .95rem var(--sans); }
+.spot .sgeo { font: 400 .76rem var(--mono); color: var(--muted); }
+.spot .swhy { flex: 1 1 100%; font-size: .85rem; color: var(--muted); }
+.spot a { color: var(--accent); font-size: .82rem; }
+.bands { display: flex; gap: 2px; margin-top: 12px; border-radius: 5px; overflow: hidden; height: 9px; }
+.bands span { flex: 1; }
+
+/* ---------- pie ---------- */
+footer { color: var(--muted); font-size: .82rem; display: flex; flex-direction: column; gap: 10px; }
+footer a { color: var(--accent); }
+details summary { cursor: pointer; font-weight: 500; color: var(--fg); }
+details > *:not(summary) { margin-top: 8px; }
+details ul { padding-left: 1.1em; margin-bottom: 0; }
+details li { margin-bottom: 5px; }
+.api-ok::before { content: "✓ "; color: var(--r1); font-weight: 600; }
+.api-no::before { content: "✕ "; color: var(--r3); font-weight: 600; }
+
+.msg { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--muted); font-size: .9rem; }
+.msg.err { border-color: var(--r3); color: var(--r3); }
+
+@media (max-width: 760px) { .cam { grid-template-columns: 1fr; } }
+@media (max-width: 620px) {
+  .verdict, .shot-main { grid-template-columns: 1fr; gap: 10px; }
+  .gauge b, .shot-score b { font-size: 2.9rem; }
+  .shot-score { flex-direction: row; align-items: baseline; gap: 9px; }
+  header.top { align-items: flex-start; }
+  #stamp { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <p class="eyebrow">39.863 N · 4.027 O · 529 m · vega del Tajo</p>
+      <h1>Niebla en Toledo</h1>
+      <p class="sub">Probabilidad horaria de niebla a 7 días, cruzando cuatro modelos meteorológicos con la física de la niebla de radiación del valle — y cuándo esa niebla coincide con luz para fotografiarla.</p>
+    </div>
+    <div class="head-side">
+      <p id="stamp">cargando…</p>
+      <button class="ghost" id="reload" type="button">Actualizar</button>
+    </div>
+  </header>
+
+  <div id="status" class="msg">Consultando los modelos…</div>
+
+  <section class="verdict" id="verdict" hidden>
+    <div class="gauge"><b id="v-pct">–</b><span>%</span></div>
+    <div class="verdict-body">
+      <p class="eyebrow" id="v-when">—</p>
+      <h2 id="v-label">—</h2>
+      <p class="detail" id="v-detail">—</p>
+    </div>
+  </section>
+
+  <section class="shot" id="shot" hidden>
+    <header>
+      <div>
+        <h2>La mejor ventana para fotografiar</h2>
+        <p style="color:var(--muted);font-size:.85rem;margin-top:2px">Niebla y luz tienen que coincidir: se puntúa cada hora cruzando probabilidad, altura del sol y de la luna, cielo limpio por encima y techo estimado del banco.</p>
+      </div>
+      <button class="ghost" id="ics" type="button">Añadir al calendario</button>
+    </header>
+    <div class="shot-main">
+      <div class="shot-score"><b id="s-pct">–</b><span class="cap">de 100 · foto</span></div>
+      <div class="shot-body">
+        <p class="when" id="s-when">—</p>
+        <h3 id="s-label">—</h3>
+        <p class="detail" id="s-detail">—</p>
+      </div>
+    </div>
+    <div class="shot-grid" id="s-grid"></div>
+    <div class="spot" id="s-spot" hidden></div>
+    <p style="margin-top:12px;font:400 .74rem var(--mono);color:var(--faint)" id="s-sun">—</p>
+  </section>
+
+  <section class="card" id="cam-card">
+    <header>
+      <div>
+        <h2>Puente de San Martín, en directo</h2>
+        <p>Vista sobre el Tajo, donde primero se asienta el banco de niebla.</p>
+      </div>
+      <button class="ghost" id="cam-refresh" type="button">Refrescar imagen</button>
+    </header>
+    <div class="cam">
+      <figure>
+        <a class="cam-frame" id="cam-link" href="https://www.skylinewebcams.com/es/webcam/espana/castiglia-la-mancia/toledo/toledo-puente-di-san-martin.html" target="_blank" rel="noopener">
+          <img id="cam-img" alt="Imagen en directo del Tajo a su paso por el Puente de San Martín, Toledo">
+          <span class="play">Ver en directo ↗</span>
+        </a>
+        <figcaption id="cam-stamp">cargando imagen…</figcaption>
+        <div class="strip" id="cam-strip" hidden>
+          <p class="eyebrow">Última hora</p>
+          <div class="thumbs" id="cam-thumbs"></div>
+        </div>
+      </figure>
+      <div class="cam-read">
+        <p class="big" id="cam-verdict">—</p>
+        <p id="cam-help">Si el fondo del valle aparece blanco y el casco histórico se ve nítido por encima, hay niebla de inversión: la cota de la ciudad queda fuera y los accesos bajos, dentro.</p>
+        <p style="font-size:.78rem">Fotograma servido por SkylineWebcams, que lo renueva cada pocos minutos. El vídeo continuo no se puede incrustar: la web bloquea el <i>iframe</i> con <code>X-Frame-Options</code> y, si se pide el <i>stream</i> desde fuera, devuelve un aviso de copyright en lugar de la cámara. La imagen enlaza a la emisión completa.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="aemet-card">
+    <header>
+      <div>
+        <h2>Visibilidad medida — AEMET</h2>
+        <p>Observación oficial de la estación más cercana, para contrastar el modelo con lo que de verdad está pasando.</p>
+      </div>
+      <button class="ghost" id="aemet-reset" type="button" hidden>Cambiar clave</button>
+    </header>
+
+    <div id="aemet-setup">
+      <p class="aemet-intro">AEMET OpenData es gratuita, pero pide una clave personal. Se solicita en un minuto en el
+        <a href="https://opendata.aemet.es/centrodedescargas/altaUsuario" target="_blank" rel="noopener">alta de usuario de AEMET</a>
+        y llega por correo. La clave se guarda solo en este navegador y únicamente viaja a la propia AEMET.</p>
+      <form id="aemet-form" class="aemet-form">
+        <label class="vh" for="aemet-key">Clave de AEMET OpenData</label>
+        <input id="aemet-key" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave de AEMET">
+        <button class="ghost" type="submit">Guardar y consultar</button>
+      </form>
+      <p id="aemet-msg" class="aemet-msg" hidden></p>
+    </div>
+
+    <div id="aemet-live" hidden>
+      <div class="obs" id="obs"></div>
+      <p class="contrast" id="aemet-contrast"></p>
+      <p class="aemet-src" id="aemet-src"></p>
+    </div>
+  </section>
+
+  <section class="card" id="metar-card" hidden>
+    <header>
+      <div>
+        <h2>METAR de los aeródromos cercanos</h2>
+        <p>Visibilidad medida por observadores de aviación. Ninguno está en la vega del Tajo, así que sirve de contexto regional, no de medida de Toledo.</p>
+      </div>
+    </header>
+    <div class="models" id="metar-list"></div>
+    <p class="aemet-src" id="metar-src"></p>
+  </section>
+
+  <section class="card" id="chart-card" hidden>
+    <header>
+      <div>
+        <h2 id="chart-title">Próximos 7 días</h2>
+        <p>Toca o pasa el ratón por la curva para ver el desglose de un tramo horario.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Rango del gráfico">
+        <button type="button" id="rng-48" aria-pressed="false">48 h</button>
+        <button type="button" id="rng-168" aria-pressed="true">7 días</button>
+      </div>
+    </header>
+    <div class="chart-box"><svg class="chart" id="chart" viewBox="0 0 960 300" tabindex="0" role="img" aria-label="Curva de probabilidad de niebla y de calidad fotográfica. Usa las flechas para recorrer las horas."></svg></div>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>Probabilidad de niebla (modelo principal)</span>
+      <span><i style="background:var(--accent);opacity:.3"></i>Horquilla entre modelos</span>
+      <span><i style="background:var(--r2)"></i>Calidad fotográfica</span>
+      <span><i style="background:var(--r2);opacity:.28"></i>Hora azul y dorada</span>
+      <span><i style="background:var(--line-strong)"></i>Franja nocturna (20–10 h)</span>
+    </div>
+    <p id="chart-read" class="vh" aria-live="polite"></p>
+  </section>
+
+  <section class="card grid2" id="factors-card" hidden>
+    <div>
+      <header><div><h2 id="f-title">Desglose del tramo</h2><p id="f-sub">—</p></div></header>
+      <div id="factors-a"></div>
+    </div>
+    <div>
+      <header><div><h2>Lectura del modelo</h2><p>Lo que el modelo principal pronostica para esa hora.</p></div></header>
+      <div id="factors-b"></div>
+      <header style="margin-top:18px"><div><h2>Acuerdo entre modelos</h2><p>Misma hora, cuatro mallas distintas.</p></div></header>
+      <div class="models" id="models"></div>
+    </div>
+    <div>
+      <header><div><h2>Condiciones de foto</h2><p id="f-photo-sub">—</p></div></header>
+      <div id="factors-c"></div>
+    </div>
+  </section>
+
+  <section class="card" id="week-card" hidden>
+    <header>
+      <div><h2>Noche a noche</h2><p>Máximo de cada madrugada, de las 19 h a las 12 h del día siguiente, con su mejor ventana de foto.</p></div>
+      <div class="seg" role="group" aria-label="Orden de las noches">
+        <button type="button" id="ord-photo" aria-pressed="true">Por foto</button>
+        <button type="button" id="ord-fog" aria-pressed="false">Por niebla</button>
+      </div>
+    </header>
+    <div class="nights" id="nights"></div>
+  </section>
+
+  <footer>
+    <details>
+      <summary>Cómo se calcula</summary>
+      <p>Para cada hora se calculan dos lecturas independientes y se combinan:</p>
+      <ul>
+        <li><b>Señal del modelo (55 %)</b> — visibilidad pronosticada, en escala logarítmica entre 200 m y 20 km, y el código de tiempo significativo (45 niebla, 48 niebla engelante). A partir del día 5, <code>best_match</code> empalma mallas distintas y a veces da código de niebla con 40 km de visibilidad: en esa contradicción manda la visibilidad y el código apenas puntúa.</li>
+        <li><b>Índice físico (45 %)</b> — depresión del punto de rocío (T − T<sub>d</sub>), humedad relativa, viento a 10 m, nubosidad baja de las 6 h previas, enfriamiento nocturno acumulado, presión a nivel del mar, lluvia de las 24 h anteriores y altura de la capa límite. El resultado se modula por la hora local: la niebla de radiación se concentra entre las 3 y las 9.</li>
+      </ul>
+      <p>Dos correcciones: si el modelo ya pronostica menos de 300 m de visibilidad, la probabilidad no baja del 75 %; y si la física apunta claramente a niebla pero el modelo no la ve —el caso típico de la niebla de río del Tajo, que una malla de 7–13 km promedia con la meseta— sube hasta un suelo de entre el 30 y el 65 % según lo nítido que sea el cuadro. Lluvia intensa o rachas por encima de 30 km/h penalizan el índice.</p>
+      <p>El mismo cálculo se repite sobre cuatro modelos. La curva dibuja el principal y la sombra, la horquilla entre todos: cuanto más ancha, menos fiable es ese día.</p>
+    </details>
+    <details>
+      <summary>Cómo se puntúa la foto</summary>
+      <p>La probabilidad de niebla y la calidad fotográfica son dos cosas distintas: un 85 % a las cinco de la mañana es oscuridad. La puntuación de foto multiplica cuatro factores, así que basta con que uno falle para que la ventana no valga.</p>
+      <ul>
+        <li><b>Niebla</b> — la probabilidad horaria, escalada entre el 18 % (irrelevante) y el 80 % (saturado). Por encima de ahí, más probabilidad ya no mejora la foto.</li>
+        <li><b>Luz</b> — altura del sol calculada aquí mismo, sin API: hora dorada (de −0,8° a +6°) puntúa 1; hora azul (−6° a −0,8°), 0,72 a 1; de noche cerrada solo puntúa lo que aporte la luna, según su fase, su altura y el cielo alto que la tape. Por eso un máximo de niebla a las 05:00 de luna nueva cae casi a cero y el mismo máximo a las 08:15 se dispara.</li>
+        <li><b>Cielo por encima</b> — <code>cloud_cover_mid</code> y <code>cloud_cover_high</code>. La nubosidad baja hace falta que no exista para que se forme la niebla, pero son las nubes medias y altas las que impiden que el sol la ilumine. Un banco perfecto bajo un cielo cubierto es una foto gris.</li>
+        <li><b>Techo del banco</b> — <code>boundary_layer_height</code> sobre la cota del modelo (467 m, prácticamente el cauce del Tajo) da el techo estimado de la capa estable, y la inversión térmica (temperatura a 925 hPa menos la de superficie) dice si está realmente tapada. Con el techo entre 500 y 580 m el casco histórico (529 m) asoma por encima: el mar de nieblas. Por debajo de 500 m la niebla se queda en el cauce; por encima de 650 m la ciudad queda dentro y la toma es de inmersión.</li>
+      </ul>
+      <p>Con esos cuatro números y el azimut del sol se elige el mirador: alto si el casco emerge, a pie de río si queda dentro, y según el ángulo entre el sol y la dirección de la toma se avisa de si la luz llega de frente, de lado o a contraluz. Lluvia por encima de 0,3 mm o rachas de más de 28 km/h recortan la puntuación.</p>
+      <p>Estimación de planificación, no una garantía: el techo de la capa límite es la variable más floja del conjunto y a siete días vista la hora exacta se mueve con facilidad.</p>
+    </details>
+    <details>
+      <summary>APIs gratuitas revisadas</summary>
+      <ul>
+        <li class="api-ok"><b>Open-Meteo Forecast</b> — sin clave ni registro, CORS abierto, 7 días de datos horarios. Es la base de la app.</li>
+        <li class="api-ok"><b>Multimodelo de Open-Meteo</b> — en una sola petición: <code>best_match</code>, <b>ICON-EU</b> (7 km), <b>GFS</b> (13 km), <b>KNMI Harmonie</b> (5,5 km) y <b>UKMO</b> (10 km) publican visibilidad para Toledo.</li>
+        <li class="api-ok"><b>ECMWF IFS</b> (25 km) y <b>Météo-France ARPEGE</b> (11 km) — no publican visibilidad para este punto, así que entran al conjunto con el índice físico solo, que se calcula con variables que sí dan (T, T<sub>d</sub>, humedad, viento, nubosidad baja, presión). Aparecen marcados como «solo física».</li>
+        <li class="api-ok"><b>aviationweather.gov (METAR)</b> — visibilidad medida por observadores. No manda cabeceras CORS, así que <code>serve.py</code> hace de proxy en <code>/api/metar</code> y se las añade. Si abres el <code>index.html</code> sin ese servidor, la tarjeta no aparece y el resto sigue funcionando. Los aeródromos están a 50–85 km y en otra cuenca: es contexto regional, no una medida de Toledo.</li>
+        <li class="api-ok"><b>AEMET OpenData</b> — observación oficial con <b>visibilidad medida</b>. Gratuita, con CORS abierto, pero exige clave personal (va como parámetro <code>api_key</code>: la cabecera no pasa el <i>preflight</i>). Responde en dos pasos y en ISO-8859-15. Se intenta la estación de Toledo (3260B) y, si no publica visibilidad, se busca la más cercana que sí lo haga.</li>
+        <li class="api-ok"><b>SkylineWebcams</b> — fotograma en directo del Puente de San Martín. Permite la imagen, no el vídeo incrustado.</li>
+        <li class="api-ok"><b>Niveles de presión de Open-Meteo</b> — <code>temperature_925hPa</code> y <code>boundary_layer_height</code>, en la misma petición y sin coste añadido. De ahí salen la inversión térmica y el techo del banco, que son lo que decide si la foto es un mar de nieblas o una pared blanca.</li>
+        <li class="api-no"><b>Efemérides de sol y luna</b> — ninguna API gratuita hacía falta: la posición del sol y de la luna se calcula en el navegador con las fórmulas de Meeus (unas 70 líneas), sin clave, sin CORS y sin depender del reloj del visitante.</li>
+      </ul>
+    </details>
+    <p>Hora de Europe/Madrid. Estimación orientativa, sin valor de aviso oficial: para avisos consulta <a href="https://www.aemet.es/es/eltiempo/prediccion/avisos" target="_blank" rel="noopener">AEMET</a>.</p>
+  </footer>
+</div>
+
+<script src="/config.js"></script>
+<script>
+"use strict";
+
+const LAT = 39.8628, LON = -4.0273, TZ = "Europe/Madrid";
+const CAM_ID = 1736;
+const CAM_IMG = "https://embed.skylinewebcams.com/img/" + CAM_ID + ".jpg";
+
+const CORE = ["temperature_2m","relative_humidity_2m","dew_point_2m","precipitation","weather_code","cloud_cover","cloud_cover_low","cloud_cover_mid","cloud_cover_high","wind_speed_10m","wind_gusts_10m","pressure_msl"];
+/* Las dos últimas variables son las que deciden la foto: la capa límite da el techo del banco
+   y la temperatura a 925 hPa, comparada con la de superficie, la fuerza de la inversión. */
+const EXTRA_TRY = [["visibility","boundary_layer_height","temperature_925hPa"], ["visibility","boundary_layer_height"], ["visibility"], []];
+/* Los dos últimos no publican visibilidad para este punto: entran al conjunto con el
+   índice físico solo, que se calcula con variables que sí dan (T, Td, HR, viento, nubes). */
+const ENS = [
+  { id: "icon_eu",                   name: "ICON-EU",   res: "7 km · DWD" },
+  { id: "gfs_seamless",              name: "GFS",       res: "13 km · NOAA" },
+  { id: "knmi_seamless",             name: "Harmonie",  res: "5,5 km · KNMI" },
+  { id: "ukmo_seamless",             name: "UKMO",      res: "10 km · Met Office" },
+  { id: "ecmwf_ifs025",              name: "ECMWF IFS", res: "25 km · solo física" },
+  { id: "meteofrance_arpege_europe", name: "ARPEGE",    res: "11 km · solo física" }
+];
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ramp  = (v, lo, hi) => clamp((v - lo) / (hi - lo));
+const num   = (v, d = 1) => (v == null || Number.isNaN(v)) ? "—" : v.toFixed(d).replace(".", ",");
+const esc   = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+/* Peso horario: la niebla de radiación vive de madrugada. */
+const HOUR_W = [0.85,0.90,0.95,1.00,1.00,1.00,1.00,1.00,0.95,0.85,0.65,0.45,0.35,0.30,0.30,0.30,0.35,0.45,0.55,0.65,0.70,0.75,0.80,0.82];
+const WEIGHTS = { dep: 0.30, rh: 0.18, wind: 0.18, cloud: 0.13, cool: 0.11, pres: 0.06, wet: 0.02, blh: 0.02 };
+
+const LEVELS = [
+  { min: 75, label: "Niebla densa muy probable", risk: "var(--r4)", detail: "Visibilidad por debajo de 200 m en la vega y en los accesos bajos a la ciudad." },
+  { min: 55, label: "Niebla probable",           risk: "var(--r3)", detail: "Banco de niebla asentado en el valle; en el casco alto puede quedar por debajo." },
+  { min: 35, label: "Bruma o niebla local",      risk: "var(--r2)", detail: "Niebla parcheada junto al río y en las vaguadas; el resto, bruma." },
+  { min: 18, label: "Riesgo bajo",               risk: "var(--r1)", detail: "Como mucho, jirones sueltos al amanecer." },
+  { min: -1, label: "Sin niebla previsible",     risk: "var(--r0)", detail: "Aire demasiado seco, removido o templado para condensar." }
+];
+const levelOf = p => LEVELS.find(l => p >= l.min);
+
+const WCODE = { 0:"despejado", 1:"poco nuboso", 2:"nuboso", 3:"cubierto", 45:"niebla", 48:"niebla engelante",
+  51:"llovizna débil", 53:"llovizna", 55:"llovizna intensa", 56:"llovizna engelante", 57:"llovizna engelante fuerte",
+  61:"lluvia débil", 63:"lluvia", 65:"lluvia intensa", 66:"lluvia engelante", 67:"lluvia engelante fuerte",
+  71:"nieve débil", 73:"nieve", 75:"nieve intensa", 77:"cinarra", 80:"chubascos débiles", 81:"chubascos",
+  82:"chubascos fuertes", 85:"chubascos de nieve", 86:"chubascos de nieve fuertes", 95:"tormenta", 96:"tormenta con granizo", 99:"tormenta con granizo fuerte" };
+
+/* ---------- hora local de Madrid, sin depender del reloj del visitante ---------- */
+function madridNowKey() {
+  const f = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false });
+  const p = {};
+  for (const part of f.formatToParts(new Date())) if (part.type !== "literal") p[part.type] = part.value;
+  return `${p.year}-${p.month}-${p.day}T${p.hour === "24" ? "00" : p.hour}`;
+}
+const dayOf  = t => t.slice(0, 10);
+const hourOf = t => parseInt(t.slice(11, 13), 10);
+const hhmm   = t => String(hourOf(t)).padStart(2, "0") + ":00";
+function labelDay(iso, opts = { day: "numeric", month: "short" }) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Intl.DateTimeFormat("es-ES", opts).format(new Date(Date.UTC(y, m - 1, d, 12)));
+}
+function nextDay(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+const visTxt = v => v == null ? "n/d" : (v >= 1000 ? num(v / 1000) + " km" : Math.round(v) + " m");
+
+/* ---------- sol y luna, calculados aquí (Meeus, vía SunCalc) ----------
+   No hace falta ninguna API: con la fecha y las coordenadas basta, y así la app sigue
+   funcionando sin red una vez cargada la predicción. */
+const RAD = Math.PI / 180, DAY_MS = 86400000, OBL = 23.4397 * RAD;
+const toDays = ms => ms / DAY_MS - 0.5 + 2440588 - 2451545;
+const rightAsc = (l, b) => Math.atan2(Math.sin(l) * Math.cos(OBL) - Math.tan(b) * Math.sin(OBL), Math.cos(l));
+const decl     = (l, b) => Math.asin(Math.sin(b) * Math.cos(OBL) + Math.cos(b) * Math.sin(OBL) * Math.sin(l));
+const sidereal = (d, lw) => RAD * (280.16 + 360.9856235 * d) - lw;
+
+function sunEq(d) {
+  const M = RAD * (357.5291 + 0.98560028 * d);
+  const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+  const L = M + C + RAD * 102.9372 + Math.PI;
+  return { ra: rightAsc(L, 0), dec: Math.asin(Math.sin(OBL) * Math.sin(L)), M };
+}
+function moonEq(d) {
+  const L = RAD * (218.316 + 13.176396 * d),
+        M = RAD * (134.963 + 13.064993 * d),
+        F = RAD * (93.272 + 13.229350 * d),
+        l = L + RAD * 6.289 * Math.sin(M),
+        b = RAD * 5.128 * Math.sin(F);
+  return { ra: rightAsc(l, b), dec: decl(l, b), dist: 385001 - 20905 * Math.cos(M) };
+}
+/* Devuelve altura y azimut en grados; el azimut, de brújula (0 N, 90 E, 180 S, 270 O). */
+function horizon(eq, d, lat, lon) {
+  const phi = lat * RAD, H = sidereal(d, -lon * RAD) - eq.ra;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(eq.dec) + Math.cos(phi) * Math.cos(eq.dec) * Math.cos(H));
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(eq.dec) * Math.cos(phi));
+  return { alt: alt / RAD, az: (az / RAD + 180 + 360) % 360 };
+}
+const sunPos  = ms => { const d = toDays(ms); return horizon(sunEq(d), d, LAT, LON); };
+const moonPos = ms => { const d = toDays(ms); return horizon(moonEq(d), d, LAT, LON); };
+
+/* Fracción iluminada (0 luna nueva, 1 llena) y fase creciente/menguante. */
+function moonLight(ms) {
+  const d = toDays(ms), s = sunEq(d), m = moonEq(d), SD = 149598000;
+  const phi = Math.acos(Math.sin(s.dec) * Math.sin(m.dec) + Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra));
+  const inc = Math.atan2(SD * Math.sin(phi), m.dist - SD * Math.cos(phi));
+  const ang = Math.atan2(Math.cos(s.dec) * Math.sin(s.ra - m.ra),
+                         Math.sin(s.dec) * Math.cos(m.dec) - Math.cos(s.dec) * Math.sin(m.dec) * Math.cos(s.ra - m.ra));
+  return { frac: (1 + Math.cos(inc)) / 2, phase: 0.5 + 0.5 * inc * (ang < 0 ? -1 : 1) / Math.PI };
+}
+function moonName(phase) {
+  const p = ((phase % 1) + 1) % 1;
+  if (p < .03 || p > .97) return "luna nueva";
+  if (p < .22) return "creciente";
+  if (p < .28) return "cuarto creciente";
+  if (p < .47) return "gibosa creciente";
+  if (p < .53) return "luna llena";
+  if (p < .72) return "gibosa menguante";
+  if (p < .78) return "cuarto menguante";
+  return "menguante";
+}
+
+/* La API devuelve hora local de Madrid; para el sol hace falta el instante UTC real.
+   Se deduce con Intl, así que el cambio de hora no lo desplaza. */
+function tzOffsetMs(ms) {
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+  const p = {};
+  for (const x of f.formatToParts(new Date(ms))) if (x.type !== "literal") p[x.type] = x.value;
+  return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour === "24" ? "00" : p.hour}:${p.minute}:00Z`) - ms;
+}
+function utcOf(t) {                                   // "2026-11-24T05:00" -> ms UTC
+  const asUtc = Date.parse(t + ":00Z");
+  return asUtc - tzOffsetMs(asUtc);
+}
+const clock = ms => new Intl.DateTimeFormat("es-ES", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms));
+
+/* Momentos del día: se barre la altura cada 4 min y se interpola el cruce. Más corto y
+   más robusto que el solucionador analítico, y el coste es despreciable. */
+function crossings(dayIso, posFn, levels) {
+  const t0 = utcOf(dayIso + "T00:00"), out = {};
+  let prev = posFn(t0).alt, prevMs = t0;
+  for (let k = 1; k <= 366; k++) {
+    const ms = t0 + k * 4 * 60000, alt = posFn(ms).alt;
+    for (const [name, lvl, up] of levels) {
+      if (out[name] != null) continue;
+      const rise = prev < lvl && alt >= lvl, fall = prev > lvl && alt <= lvl;
+      if ((up && rise) || (!up && fall)) out[name] = prevMs + (ms - prevMs) * (lvl - prev) / (alt - prev);
+    }
+    prev = alt; prevMs = ms;
+  }
+  return out;
+}
+const SUN_LEVELS = [["albaAstro", -18, true], ["azulIni", -6, true], ["orto", -0.833, true],
+                    ["doradaFin", 6, true], ["doradaIni", 6, false], ["ocaso", -0.833, false],
+                    ["azulFin", -6, false], ["nocheAstro", -18, false]];
+const MOON_LEVELS = [["sale", 0.125, true], ["pone", 0.125, false]];
+const SUNDAY = new Map();
+function sunDay(dayIso) {
+  if (!SUNDAY.has(dayIso)) SUNDAY.set(dayIso, {
+    sun: crossings(dayIso, sunPos, SUN_LEVELS),
+    moon: crossings(dayIso, moonPos, MOON_LEVELS),
+    light: moonLight(utcOf(dayIso + "T00:00") + 12 * 3600000)
+  });
+  return SUNDAY.get(dayIso);
+}
+
+/* ---------- miradores ----------
+   bearing = hacia dónde se mira para encuadrar el casco; alto = por encima del banco. */
+const SPOTS = [
+  { name: "Mirador del Valle",   lat: 39.8534, lon: -4.0129, alt: 620, bearing: 309, high: true, bonus: .12,
+    note: "la panorámica completa del casco sobre el Torno del Tajo" },
+  { name: "Ermita del Valle",    lat: 39.8566, lon: -4.0101, alt: 600, bearing: 281, high: true, bonus: 0,
+    note: "más cerrado que el mirador, con el Alcázar dominando el encuadre" },
+  { name: "Parador de Toledo",   lat: 39.8512, lon: -4.0355, alt: 630, bearing:  58, high: true, bonus: .04,
+    note: "el ángulo que mejor enseña la niebla llenando la hoz del río" },
+  { name: "Cerro del Bu",        lat: 39.8545, lon: -4.0188, alt: 548, bearing: 339, high: true, bonus: .02,
+    note: "a la misma cota que el casco: la ciudad justo asomando sobre el banco" },
+  { name: "Puente de Alcántara", lat: 39.8595, lon: -4.0177, alt: 455, bearing: 240, high: false, bonus: .05,
+    note: "a pie de río, dentro de la niebla, con el Alcázar difuminado al fondo" },
+  { name: "Puente de San Martín",lat: 39.8578, lon: -4.0372, alt: 450, bearing:  95, high: false, bonus: .08,
+    note: "el meandro donde el banco se asienta primero, con los arcos entrando en la bruma" }
+];
+const angleGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+function lightDir(gap) {
+  if (gap >= 130) return { t: "sol a la espalda", why: "la ciudad se ilumina de frente, con el banco encendido en primer plano" };
+  if (gap >= 50)  return { t: "luz lateral",      why: "el relieve del banco se marca al máximo; es la luz que dibuja las capas" };
+  return { t: "contraluz", why: "siluetas y rayos crepusculares atravesando la niebla, con el casco a contraluz" };
+}
+
+/* ---------- descarga ---------- */
+/* 8 días para que la séptima madrugada llegue completa; el gráfico se queda en 168 h. */
+const BASE = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&timezone=${encodeURIComponent(TZ)}&forecast_days=8&past_days=1`;
+
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    /* Un 429 es el límite de peticiones de Open-Meteo, no una respuesta rota: conviene decirlo. */
+    const why = res.status === 429 ? "Open-Meteo ha cortado por exceso de peticiones; espera un minuto"
+      : res.status >= 500 ? "Open-Meteo no responde ahora mismo (" + res.status + ")"
+      : "Open-Meteo devolvió el estado " + res.status;
+    const body = await res.json().catch(() => null);
+    throw new Error(body && body.reason ? body.reason : why);
+  }
+  const json = await res.json();
+  if (json && json.error) throw new Error(json.reason || "respuesta no válida");
+  if (!json || !json.hourly || !json.hourly.time) throw new Error("respuesta incompleta");
+  return json;
+}
+async function fetchMain() {
+  let last = null;
+  for (const extra of EXTRA_TRY) {
+    try { return await getJson(`${BASE}&models=best_match&hourly=${CORE.concat(extra).join(",")}`); }
+    catch (e) { last = e; }
+  }
+  throw last || new Error("no se pudo contactar con Open-Meteo");
+}
+function fetchEnsemble() {
+  const vars = ["temperature_2m","relative_humidity_2m","dew_point_2m","precipitation","weather_code","cloud_cover_low","wind_speed_10m","wind_gusts_10m","pressure_msl","visibility"];
+  return getJson(`${BASE}&models=${ENS.map(m => m.id).join(",")}&hourly=${vars.join(",")}`).catch(() => null);
+}
+
+/* ---------- cálculo ---------- */
+function buildSeries(h, sfx) {
+  const key = k => k + (sfx || "");
+  const col = k => h[key(k)] || null;
+  const T_  = col("temperature_2m"), Td_ = col("dew_point_2m"), rh_ = col("relative_humidity_2m"),
+        ws_ = col("wind_speed_10m"), gu_ = col("wind_gusts_10m"), cl_ = col("cloud_cover_low"),
+        ct_ = col("cloud_cover"), pr_ = col("precipitation"), ps_ = col("pressure_msl"),
+        vi_ = col("visibility"), bl_ = col("boundary_layer_height"), wc_ = col("weather_code"),
+        cm_ = col("cloud_cover_mid"), ch_ = col("cloud_cover_high"), t9_ = col("temperature_925hPa");
+  const at = (a, i) => (a ? a[i] : null);
+  const rows = [];
+
+  for (let i = 0; i < h.time.length; i++) {
+    const t = h.time[i];
+    const T = at(T_, i), Td = at(Td_, i), rh = at(rh_, i), ws = at(ws_, i);
+    if (T == null || Td == null || rh == null || ws == null) { rows.push(null); continue; }
+    const gu = at(gu_, i), pr = at(pr_, i) ?? 0, ps = at(ps_, i),
+          vis = at(vi_, i), blh = at(bl_, i), code = at(wc_, i);
+    const dep = T - Td;
+
+    /* nubosidad baja media de las 6 h previas: gobierna el enfriamiento radiativo */
+    let cs = 0, cn = 0;
+    for (let k = Math.max(0, i - 6); k <= i; k++) {
+      const c = at(cl_, k) ?? at(ct_, k);
+      if (c != null) { cs += c; cn++; }
+    }
+    const cloudPrev = cn ? cs / cn : 50;
+
+    const T6 = i >= 6 ? at(T_, i - 6) : null;
+    const cool = T6 == null ? null : T6 - T;
+
+    let wet = 0;
+    for (let k = Math.max(0, i - 24); k < i; k++) wet += at(pr_, k) || 0;
+
+    const f = {
+      dep:   1 - ramp(dep, 0.2, 3.0),
+      rh:    ramp(rh, 84, 96),   // el fondo del valle va más húmedo que la celda de malla
+      wind:  ws <= 1 ? 0.80 : ws <= 8 ? 1 : 1 - ramp(ws, 8, 18),
+      cloud: 1 - ramp(cloudPrev, 25, 85),
+      cool:  cool == null ? 0.5 : ramp(cool, 1, 7),
+      pres:  ps == null ? 0.5 : ramp(ps, 1012, 1026),
+      wet:   Math.min(0.8, ramp(wet, 0.2, 6)),
+      blh:   blh == null ? 0.5 : 1 - ramp(blh, 120, 500)
+    };
+
+    let phys = 0;
+    for (const k in WEIGHTS) phys += WEIGHTS[k] * f[k];
+    phys *= HOUR_W[hourOf(t)];
+    if (pr > 0.6) phys *= 0.40;                       // lloviendo: se lava la capa
+    if (gu != null && gu > 30) phys *= 0.40;
+    phys = clamp(phys);
+
+    const visSig = vis == null ? null
+      : clamp(1 - (Math.log10(Math.max(vis, 50)) - Math.log10(200)) / (Math.log10(20000) - Math.log10(200)));
+    const fogCode = code === 45 || code === 48;
+    /* Un código de niebla junto a una visibilidad de 40 km es una contradicción interna
+       del modelo (best_match empalma mallas distintas a partir del día 5): vale poco. */
+    const codeSig = !fogCode ? 0 : (visSig == null ? 0.85 : (vis <= 10000 ? 0.85 : 0.25));
+    const model = visSig == null ? (fogCode ? codeSig : null) : Math.max(visSig, codeSig);
+
+    let p;
+    if (model == null) p = phys;
+    else {
+      p = 0.55 * model + 0.45 * phys;
+      if (visSig != null && visSig >= 0.80) p = Math.max(p, 0.75);        // el modelo ya ve menos de 300 m
+      else if (visSig == null && fogCode) p = Math.max(p, 0.70);          // sólo tenemos el código
+      /* Corrección de valle: la física apunta a niebla y el modelo no la ve. Las mallas de
+         7–13 km promedian la vega del Tajo con la meseta y se pierden la niebla de río. */
+      if (phys >= 0.70 && model < 0.35) p = Math.max(p, 0.30 + 0.35 * ramp(phys, 0.70, 0.95));
+    }
+
+    rows.push({ i, t, T, Td, dep, rh, ws, gu, cloudPrev, pr, wet, ps, vis, blh, code, cool, f,
+                cMid: at(cm_, i), cHigh: at(ch_, i), t925: at(t9_, i),
+                phys, model, visSig, p: Math.round(clamp(p) * 100) });
+  }
+  return rows;
+}
+
+/* ---------- calidad fotográfica ----------
+   Cuatro factores multiplicativos: niebla, luz, cielo limpio por encima y techo del banco.
+   Multiplicativos a propósito: si falla uno solo, no hay foto, por muy buena que esté la niebla. */
+let ELEV = 467;                       // cota del modelo; la API la devuelve y es casi la del cauce
+const RIVER = 450, CASCO = 529, MIRADOR = 620;
+
+function lightScore(alt, moonBoost) {
+  if (alt >= -0.833) return alt <= 6 ? 1 : clamp(1 - 0.7 * ramp(alt, 6, 30), 0.3, 1);
+  if (alt >= -6)     return 0.72 + 0.28 * ramp(alt, -6, -0.833);        // hora azul
+  if (alt >= -12)    return clamp(0.22 + 0.20 * ramp(alt, -12, -6) + 0.28 * moonBoost);
+  return clamp(0.05 + 0.45 * moonBoost);                                // noche: solo la luna
+}
+function lightName(alt) {
+  if (alt < -18) return "noche cerrada";
+  if (alt < -6)  return "noche";
+  if (alt < -0.833) return "hora azul";
+  if (alt < 6)   return "hora dorada";
+  if (alt < 15)  return "luz baja";
+  return "luz alta";
+}
+function skyScore(r) {
+  if (r.cMid == null && r.cHigh == null) return 0.6;
+  const c = 0.65 * (r.cMid ?? 0) + 0.35 * (r.cHigh ?? 0);
+  const base = 1 - ramp(c, 20, 75);
+  return r.sunAlt > -6 ? base : 0.45 + 0.55 * base;   // de noche tapa la luna, no el sol
+}
+/* Techo del banco: la capa límite va sobre el suelo del modelo, así que sumada a su cota
+   da una altura sobre el nivel del mar comparable con la del casco (529 m). */
+function fogTopOf(r) {
+  const inv = (r.t925 != null && r.T != null) ? r.t925 - r.T : null;
+  const top = r.blh == null ? null : ELEV + r.blh;
+  return { inv, top };
+}
+function seaScore(top, inv) {
+  if (top == null && inv == null) return 0.5;
+  const invF = inv == null ? 0.6 : clamp(ramp(inv, 0.5, 4));
+  let hF = 0.6;
+  if (top != null) {
+    hF = top < 500 ? 0.30 + 0.70 * ramp(top, 468, 500)
+       : top <= 580 ? 1
+       : 1 - 0.88 * ramp(top, 580, 700);
+  }
+  return clamp(0.10 + 0.90 * invF * hF);
+}
+/* Sin inversión, la capa límite ya no es el techo de un banco sino la capa de mezcla diurna:
+   dar ese número como «techo de la niebla» engañaría. */
+const hasInv = r => r.inv == null || r.inv >= 0.3;
+const topTxt = r => !hasInv(r) ? "sin inversión" : r.top == null ? "n/d" : Math.round(r.top) + " m";
+
+function seaKind(r) {
+  if (r.p < 22) return { t: "Sin banco que fotografiar", s: "El aire no condensa: no hay niebla que encuadrar." };
+  if (!hasInv(r))
+    return { t: "Bruma plana, sin inversión", s: "Sin una capa cálida que la tape, la niebla se queda deshilachada y sin relieve." };
+  if (r.top == null)
+    return { t: "Niebla sin techo estimado", s: "Falta la altura de la capa límite para saber si el casco quedará por encima o por debajo." };
+  const top = Math.round(r.top);
+  if (top > 660)
+    return { t: "Ciudad dentro de la niebla", s: `Techo hacia los ${top} m: también los miradores quedan dentro. Toma de inmersión, a pie de río.` };
+  if (top >= 620)
+    return { t: "Banco alto, casco al límite", s: `Techo hacia los ${top} m: el casco (${CASCO} m) queda dentro y solo los miradores altos asoman.` };
+  if (top >= 500)
+    return { t: "Mar de nieblas: casco emergido", s: `Techo hacia los ${top} m, con el casco a ${CASCO} m: la ciudad flota sobre el banco.` };
+  return { t: "Niebla en el cauce", s: `Techo hacia los ${top} m: el banco se queda en el río, por debajo del casco. Vale para los puentes, no para la panorámica.` };
+}
+function photoOf(r) {
+  const fogF = clamp(ramp(r.p / 100, 0.18, 0.80));
+  let v = fogF * r.light * (0.45 + 0.55 * r.sky) * (0.55 + 0.45 * r.sea);
+  if (r.pr > 0.3) v *= 0.45;
+  if (r.gu != null && r.gu > 28) v *= 0.6;
+  return clamp(v);
+}
+const PHOTO_LEVELS = [
+  { min: 70, label: "Ventana excelente",   risk: "var(--r1)" },
+  { min: 50, label: "Buena ventana",       risk: "var(--accent)" },
+  { min: 32, label: "Ventana aprovechable",risk: "var(--r2)" },
+  { min: 15, label: "Ventana marginal",    risk: "var(--r3)" },
+  { min: -1, label: "Sin ventana útil",    risk: "var(--r0)" }
+];
+const photoLevel = s => PHOTO_LEVELS.find(l => s >= l.min);
+
+function enrichPhoto(rows) {
+  for (const r of rows) {
+    if (!r) continue;
+    const ms = utcOf(r.t), s = sunPos(ms), m = moonPos(ms), ml = moonLight(ms);
+    r.ms = ms; r.sunAlt = s.alt; r.sunAz = s.az; r.moonAlt = m.alt; r.moonAz = m.az;
+    r.moonFrac = ml.frac; r.moonPhase = ml.phase;
+    /* La luna solo alumbra si está alta, llena y el cielo alto no la tapa. */
+    r.moonBoost = clamp(ml.frac * ramp(m.alt, 2, 25) * (1 - 0.8 * ramp(r.cHigh ?? 0, 30, 85)));
+    const ft = fogTopOf(r);
+    r.inv = ft.inv; r.top = ft.top;
+    r.sea = seaScore(ft.top, ft.inv);
+    r.light = lightScore(r.sunAlt, r.moonBoost);
+    r.lightName = lightName(r.sunAlt);
+    r.sky = skyScore(r);
+    r.photo = Math.round(photoOf(r) * 100);
+  }
+}
+
+/* Mirador: alto si el casco emerge, a pie de río si el banco lo entierra o se queda en el
+   cauce; dentro de cada grupo manda la luz, y se devuelve también la segunda opción, porque
+   entre «luz lateral» y «sol a la espalda» la elección ya es del fotógrafo. */
+const NO_DIR = { t: "sin luz direccional", why: "sin sol ni luna sobre el horizonte, la única referencia es la luz urbana del casco" };
+function pickSpot(r) {
+  const buried = hasInv(r) && r.top != null && r.top > 660;
+  const shallow = hasInv(r) && r.top != null && r.top < 500 && r.p >= 22;
+  const pool = SPOTS.filter(s => s.high === !(buried || shallow));
+  const dark = r.sunAlt < -6;
+  const az = dark ? (r.moonAlt > 2 ? r.moonAz : null) : r.sunAz;
+
+  const scored = pool.map(s => {
+    const gap = az == null ? null : angleGap(az, s.bearing);
+    /* Luz lateral primero (es la que dibuja las capas), luego el sol a la espalda. */
+    let sc = gap == null ? 0.5 : gap >= 50 && gap < 130 ? 1 : gap >= 130 ? 0.86 : 0.62;
+    sc += s.bonus;
+    if (!buried && !shallow && r.top != null && r.top >= 520) sc += 0.08;  // banco profundo: mejor desde arriba
+    return { spot: s, gap, sc, dir: gap == null ? NO_DIR : lightDir(gap) };
+  }).sort((a, b) => b.sc - a.sc);
+
+  return { spot: scored[0].spot, gap: scored[0].gap, dir: scored[0].dir, second: scored[1] || null, moonlit: dark };
+}
+
+/* ---------- ventanas por noche ---------- */
+function nightWindows() {
+  const out = [], days = [...new Set(ROWS.filter(Boolean).map(r => dayOf(r.t)))];
+  for (const d of days) {
+    const nd = nextDay(d);
+    const win = ROWS.filter(r => r && ((dayOf(r.t) === d && hourOf(r.t) >= 19) || (dayOf(r.t) === nd && hourOf(r.t) <= 12)));
+    if (win.length < 6) continue;
+    const fogPeak = win.reduce((a, b) => (b.p > a.p ? b : a));
+    if (ROWS[START] && fogPeak.t < ROWS[START].t) continue;
+    const ahead = win.filter(r => !ROWS[START] || r.t >= ROWS[START].t);
+    const shotPeak = ahead.length ? ahead.reduce((a, b) => (b.photo > a.photo ? b : a)) : fogPeak;
+
+    /* Ventana: tramo contiguo alrededor del máximo que mantiene el 70 % de su puntuación. */
+    const floor = Math.max(10, Math.round(shotPeak.photo * 0.7));
+    const k = win.indexOf(shotPeak);
+    let a = k, b = k;
+    while (a > 0 && win[a - 1].photo >= floor) a--;
+    while (b < win.length - 1 && win[b + 1].photo >= floor) b++;
+    out.push({ d, nd, fogPeak, shotPeak, from: win[a], to: win[b], sp: spreadAt(fogPeak.i), spot: pickSpot(shotPeak) });
+  }
+  return out.slice(0, 7);
+}
+function windowText(w) {
+  const endH = (hourOf(w.to.t) + 1) % 24;
+  return hhmm(w.from.t) + "–" + String(endH).padStart(2, "0") + ":00";
+}
+
+/* ---------- estado ---------- */
+const $ = id => document.getElementById(id);
+let ROWS = [], SERIES = [], START = 0, SEL = 0, RANGE = 168, ORDER = "photo", WINDOWS = [];
+
+const seriesAt = i => SERIES.map(s => ({ name: s.name, res: s.res, row: s.rows[i] })).filter(x => x.row);
+function spreadAt(i) {
+  const ps = seriesAt(i).map(x => x.row.p);
+  if (!ps.length) return null;
+  return { lo: Math.min(...ps), hi: Math.max(...ps), mean: Math.round(ps.reduce((a, b) => a + b, 0) / ps.length), n: ps.length };
+}
+
+/* ---------- veredicto ---------- */
+function paintVerdict() {
+  const win = ROWS.slice(START, START + 36).filter(Boolean);
+  if (!win.length) return;
+  const night = win.filter(r => { const h = hourOf(r.t); return h >= 19 || h <= 11; });
+  const peak = (night.length ? night : win).reduce((a, b) => (b.p > a.p ? b : a));
+  const sp = spreadAt(peak.i);
+  const lv = levelOf(peak.p);
+
+  const v = $("verdict");
+  v.style.setProperty("--risk", lv.risk);
+  v.hidden = false;
+  $("v-pct").textContent = peak.p;
+  $("v-when").textContent = (dayOf(peak.t) === dayOf(ROWS[START].t) ? "Hoy" : labelDay(dayOf(peak.t), { weekday: "long" }))
+    + " · máximo a las " + hhmm(peak.t);
+  $("v-label").textContent = lv.label;
+  const obsVis = OBS && (OBS.lastVis || OBS.last).vis;
+  const obsNote = obsVis == null ? ""
+    : obsVis * 1000 < 1000 ? ` AEMET mide ahora mismo ${visTxt(obsVis * 1000)}: ya hay niebla.`
+    : obsVis * 1000 < 5000 ? ` AEMET mide ahora mismo ${visTxt(obsVis * 1000)}: hay bruma.`
+    : ` AEMET mide ahora mismo ${visTxt(obsVis * 1000)} de visibilidad real.`;
+  $("v-detail").textContent = lv.detail + " " + reason(peak)
+    + (sp && sp.n > 1 ? ` Los ${sp.n} modelos se mueven entre ${sp.lo} y ${sp.hi} %.` : "")
+    + obsNote;
+
+  $("cam-verdict").textContent = peak.p >= 55
+    ? "Esta madrugada toca mirar la cámara: si hay banco, se verá primero en el meandro."
+    : peak.p >= 35
+    ? "Puede aparecer niebla suelta junto al río; la cámara lo confirma antes que cualquier modelo."
+    : "Sin niebla prevista a corto plazo: la cámara debería mostrar el valle despejado.";
+}
+function reason(r) {
+  const bits = [`T−Td de ${num(r.dep)} °C`, `${Math.round(r.rh)} % de humedad`, `viento ${num(r.ws, 0)} km/h`];
+  if (r.vis != null) bits.push(`visibilidad prevista ${visTxt(r.vis)}`);
+  return "Con " + bits.join(", ") + ".";
+}
+
+/* ---------- la mejor ventana para fotografiar ---------- */
+function paintShot() {
+  if (!WINDOWS.length) return;
+  const best = WINDOWS.reduce((a, b) => (b.shotPeak.photo > a.shotPeak.photo ? b : a));
+  const r = best.shotPeak, lv = photoLevel(r.photo), kind = seaKind(r), sd = sunDay(dayOf(r.t));
+
+  const el = $("shot");
+  el.style.setProperty("--risk", lv.risk);
+  el.hidden = false;
+  $("s-pct").textContent = r.photo;
+  const isToday = dayOf(r.t) === dayOf(ROWS[START].t);
+  $("s-when").textContent = (isToday ? "Hoy" : labelDay(dayOf(r.t), { weekday: "long", day: "numeric", month: "long" }))
+    + " · " + windowText(best) + " · máximo a las " + hhmm(r.t);
+  $("s-label").textContent = lv.label + " — " + kind.t.toLowerCase();
+  $("s-detail").textContent = kind.s + " " + (r.photo < 25
+    ? "Aun así, en los próximos siete días no hay nada mejor: conviene mirar de nuevo según se acerque la fecha."
+    : `A esa hora el sol está a ${num(r.sunAlt)}° (${r.lightName}) y la niebla se da al ${r.p} %.`);
+
+  $("s-grid").innerHTML = [
+    ["Niebla", r.p + " %", levelOf(r.p).label.toLowerCase()],
+    ["Luz", r.lightName, `sol a ${num(r.sunAlt)}°`],
+    ["Techo del banco", topTxt(r),
+      !hasInv(r) ? "la capa límite no es un techo" : r.top == null ? "sin capa límite"
+        : r.top < CASCO ? `${CASCO - Math.round(r.top)} m por debajo del casco` : `${Math.round(r.top) - CASCO} m por encima del casco`],
+    ["Inversión", r.inv == null ? "n/d" : num(r.inv) + " °C", "925 hPa menos superficie"],
+    ["Cielo por encima", Math.round(0.65 * (r.cMid ?? 0) + 0.35 * (r.cHigh ?? 0)) + " % tapado", `media ${Math.round(r.cMid ?? 0)} % · alta ${Math.round(r.cHigh ?? 0)} %`],
+    ["Luna", Math.round(r.moonFrac * 100) + " %", moonName(r.moonPhase) + (r.moonAlt > 2 ? `, a ${num(r.moonAlt, 0)}°` : ", bajo el horizonte")]
+  ].map(([k, v, s]) => `<div class="cell"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span><span class="s">${esc(s)}</span></div>`).join("");
+
+  const sp = best.spot;
+  $("s-spot").hidden = false;
+  $("s-spot").innerHTML = `<span class="sname">${esc(sp.spot.name)}</span>`
+    + `<span class="sgeo">${sp.spot.alt} m · ${esc(sp.dir.t)}${sp.gap == null ? "" : " · " + Math.round(sp.gap) + "° entre la luz y la toma"}</span>`
+    + `<span class="swhy">${esc(sp.spot.note.charAt(0).toUpperCase() + sp.spot.note.slice(1))}. ${esc(sp.dir.why.charAt(0).toUpperCase() + sp.dir.why.slice(1))}.`
+    + (sp.second ? ` <b>Alternativa:</b> ${esc(sp.second.spot.name)} (${sp.second.spot.alt} m), ${esc(sp.second.dir.t)}.` : "")
+    + `</span>`
+    + `<a href="https://www.google.com/maps/search/?api=1&query=${sp.spot.lat},${sp.spot.lon}" target="_blank" rel="noopener">Abrir en el mapa ↗</a>`;
+
+  const mt = (k, pre) => sd.moon[k] == null ? "" : ` · ${pre} ${clock(sd.moon[k])}`;
+  $("s-sun").textContent = `Ese día: orto ${sd.sun.orto ? clock(sd.sun.orto) : "—"}`
+    + (sd.sun.azulIni ? ` · hora azul desde ${clock(sd.sun.azulIni)}` : "")
+    + (sd.sun.doradaFin ? ` · dorada hasta ${clock(sd.sun.doradaFin)}` : "")
+    + (sd.sun.ocaso ? ` · ocaso ${clock(sd.sun.ocaso)}` : "")
+    + mt("sale", "luna sale a las") + mt("pone", "se pone a las");
+}
+
+/* ---------- gráfico ---------- */
+function paintChart() {
+  const pts = ROWS.slice(START, START + RANGE + 1).filter(Boolean);
+  if (pts.length < 2) return;
+  const W = 960, H = 300, L = 46, R = 18, Tp = 18, B = 40;
+  const iw = W - L - R, ih = H - Tp - B;
+  const x = k => L + (iw * k) / (pts.length - 1);
+  const y = p => Tp + ih * (1 - p / 100);
+  let s = "";
+
+  // franjas nocturnas
+  let b0 = null;
+  for (let k = 0; k < pts.length; k++) {
+    const h = hourOf(pts[k].t), night = h >= 20 || h < 10;
+    if (night && b0 === null) b0 = k;
+    if ((!night || k === pts.length - 1) && b0 !== null) {
+      const x0 = x(b0), x1 = x(night ? k : k - 1);
+      if (x1 > x0) s += `<rect x="${x0.toFixed(1)}" y="${Tp}" width="${(x1 - x0).toFixed(1)}" height="${ih}" fill="var(--line-strong)" opacity=".18"/>`;
+      b0 = null;
+    }
+  }
+
+  // hora azul y dorada: la franja en la que la niebla además se ve
+  for (let k = 0; k < pts.length - 1; k++) {
+    const a = pts[k].sunAlt;
+    if (a == null || a < -6 || a > 6) continue;
+    s += `<rect x="${x(k).toFixed(1)}" y="${Tp}" width="${(x(k + 1) - x(k)).toFixed(1)}" height="${ih}" fill="var(--r2)" opacity=".16"/>`;
+  }
+
+  // rejilla
+  for (const p of [0, 25, 50, 75, 100]) {
+    const yy = y(p);
+    s += `<line x1="${L}" y1="${yy.toFixed(1)}" x2="${W - R}" y2="${yy.toFixed(1)}" stroke="${p === 50 ? "var(--r2)" : "var(--line)"}" stroke-width="1"${p === 50 ? ' stroke-dasharray="5 4"' : ""}/>`;
+    s += `<text x="${L - 9}" y="${(yy + 4).toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--faint)">${p}</text>`;
+  }
+
+  // horquilla entre modelos
+  if (SERIES.length > 1) {
+    const hi = [], lo = [];
+    let ok = true;
+    for (let k = 0; k < pts.length; k++) {
+      const sp = spreadAt(pts[k].i);
+      if (!sp) { ok = false; break; }
+      hi.push(`${x(k).toFixed(1)},${y(sp.hi).toFixed(1)}`);
+      lo.push(`${x(k).toFixed(1)},${y(sp.lo).toFixed(1)}`);
+    }
+    if (ok) s += `<polygon points="${hi.concat(lo.reverse()).join(" ")}" fill="var(--accent)" opacity=".22"/>`;
+  }
+
+  // área + línea del modelo principal
+  const line = pts.map((r, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(r.p).toFixed(1)}`).join(" ");
+  s += `<path d="${line} L${x(pts.length - 1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z" fill="var(--accent)" opacity=".12"/>`;
+  s += `<path d="${line}" fill="none" stroke="var(--accent)" stroke-width="${RANGE > 72 ? 1.8 : 2.4}" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+  // calidad fotográfica: la niebla filtrada por la luz
+  if (pts.some(r => r.photo != null)) {
+    const pl = pts.map((r, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(r.photo ?? 0).toFixed(1)}`).join(" ");
+    s += `<path d="${pl}" fill="none" stroke="var(--r2)" stroke-width="${RANGE > 72 ? 1.6 : 2.2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+
+  // etiquetas de hora
+  const step = RANGE > 72 ? 12 : 6;
+  for (let k = 0; k < pts.length; k++) {
+    const h = hourOf(pts[k].t);
+    if (h % step) continue;
+    s += `<line x1="${x(k).toFixed(1)}" y1="${Tp + ih}" x2="${x(k).toFixed(1)}" y2="${Tp + ih + 5}" stroke="var(--line-strong)"/>`;
+    s += `<text x="${x(k).toFixed(1)}" y="${Tp + ih + 19}" text-anchor="middle" font-size="11.5" fill="var(--faint)">${String(h).padStart(2, "0")}</text>`;
+    if (h === 0 || k === 0) s += `<text x="${x(k).toFixed(1)}" y="${Tp + ih + 34}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(labelDay(dayOf(pts[k].t), { weekday: "short", day: "numeric" }))}</text>`;
+  }
+
+  // tramo seleccionado
+  const sk = pts.findIndex(r => r.i === SEL);
+  if (sk >= 0) {
+    const r = pts[sk], lv = levelOf(r.p);
+    s += `<line x1="${x(sk).toFixed(1)}" y1="${Tp}" x2="${x(sk).toFixed(1)}" y2="${Tp + ih}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3"/>`;
+    s += `<circle cx="${x(sk).toFixed(1)}" cy="${y(r.p).toFixed(1)}" r="5" fill="${lv.risk}" stroke="var(--surface)" stroke-width="2"/>`;
+    if (r.photo != null) s += `<circle cx="${x(sk).toFixed(1)}" cy="${y(r.photo).toFixed(1)}" r="4" fill="var(--r2)" stroke="var(--surface)" stroke-width="2"/>`;
+    const tw = 132, th = r.photo == null ? 38 : 54;
+    const tx = Math.min(W - R - tw, Math.max(L, x(sk) - tw / 2)), ty = Math.max(Tp + 2, Math.min(y(r.p), y(r.photo ?? 0)) - th - 8);
+    s += `<g><rect x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" width="${tw}" height="${th}" rx="6" fill="var(--surface)" stroke="var(--line-strong)"/>`
+       + `<text x="${(tx + tw / 2).toFixed(1)}" y="${(ty + 15).toFixed(1)}" text-anchor="middle" font-size="11.5" fill="var(--muted)">${esc(labelDay(dayOf(r.t), { weekday: "short" }))} ${hhmm(r.t)}</text>`
+       + `<text x="${(tx + tw / 2).toFixed(1)}" y="${(ty + 31).toFixed(1)}" text-anchor="middle" font-size="13.5" font-weight="500" fill="${lv.risk}">${r.p} % niebla</text>`
+       + (r.photo == null ? "" : `<text x="${(tx + tw / 2).toFixed(1)}" y="${(ty + 47).toFixed(1)}" text-anchor="middle" font-size="13.5" font-weight="500" fill="var(--r2)">${r.photo} foto</text>`)
+       + `</g>`;
+    $("chart-read").textContent = `${labelDay(dayOf(r.t), { weekday: "long", day: "numeric" })} a las ${hhmm(r.t)}: ${r.p} % de niebla, ${r.photo ?? "—"} de calidad fotográfica, ${r.lightName || ""}.`;
+  }
+
+  s += `<rect id="hit" x="${L}" y="${Tp}" width="${iw}" height="${ih}" fill="transparent" style="cursor:crosshair"/>`;
+  $("chart").innerHTML = s;
+
+  const pick = ev => {
+    const box = $("chart").getBoundingClientRect();
+    const px = ((ev.clientX - box.left) / box.width) * W;
+    const k = Math.round(((px - L) / iw) * (pts.length - 1));
+    const r = pts[clamp(k, 0, pts.length - 1)];
+    if (r && r.i !== SEL) { SEL = r.i; paintChart(); paintFactors(); }
+  };
+  const hit = $("hit");
+  hit.addEventListener("pointermove", pick);
+  hit.addEventListener("pointerdown", pick);
+}
+
+/* ---------- factores ---------- */
+function bar(name, val, factor, note) {
+  return `<div class="factor"><span class="name">${name}</span><span class="val">${val}</span>`
+       + `<span class="track"><span class="fill" style="width:${Math.round(clamp(factor) * 100)}%"></span></span>`
+       + (note ? `<span class="note">${note}</span>` : "") + `</div>`;
+}
+function paintFactors() {
+  const r = ROWS[SEL];
+  if (!r) return;
+  const lv = levelOf(r.p);
+  $("f-title").textContent = `Tramo de las ${hhmm(r.t)}`;
+  $("f-sub").innerHTML = `${esc(labelDay(dayOf(r.t), { weekday: "long", day: "numeric", month: "long" }))} — <b style="color:${lv.risk}">${r.p} % · ${esc(lv.label.toLowerCase())}</b>`;
+
+  $("factors-a").innerHTML = [
+    bar("Depresión del punto de rocío", num(r.dep) + " °C", r.f.dep, `T ${num(r.T)} °C · T<sub>d</sub> ${num(r.Td)} °C — satura por debajo de 0,5 °C`),
+    bar("Humedad relativa", Math.round(r.rh) + " %", r.f.rh, "La niebla necesita 95 % o más"),
+    bar("Viento a 10 m", num(r.ws, 0) + " km/h", r.f.wind,
+      r.ws <= 1 ? "Calma total: tiende a formar rocío en vez de niebla"
+      : r.ws > 15 ? "Demasiado viento: mezcla el aire seco de arriba"
+      : "Brisa floja ideal: mueve el vapor sin romper la capa"),
+    bar("Nubosidad baja previa (6 h)", Math.round(r.cloudPrev) + " %", r.f.cloud, "El cielo raso es lo que enfría el suelo"),
+    bar("Enfriamiento en 6 h", r.cool == null ? "—" : num(r.cool) + " °C", r.f.cool,
+      r.cool == null ? "Sin histórico suficiente" : r.cool < 0 ? "El aire se está calentando: no condensa" : "Caída de temperatura acumulada"),
+    bar("Presión a nivel del mar", r.ps == null ? "—" : num(r.ps, 0) + " hPa", r.f.pres, "El anticiclón tapa el valle con una inversión térmica"),
+    bar("Lluvia de las 24 h previas", num(r.wet) + " mm", r.f.wet, "Suelo mojado: más vapor disponible"),
+    bar("Altura de la capa límite", r.blh == null ? "no disponible" : Math.round(r.blh) + " m", r.f.blh, "Por debajo de 200 m, inversión marcada")
+  ].join("");
+
+  $("factors-b").innerHTML = [
+    bar("Visibilidad pronosticada", visTxt(r.vis), r.visSig ?? 0,
+      r.vis == null ? "Este modelo no publica visibilidad para el punto"
+      : r.vis < 1000 ? "Por debajo de 1 km ya es niebla por definición"
+      : r.vis < 5000 ? "Entre 1 y 5 km: bruma" : "Aire limpio"),
+    bar("Tiempo significativo", esc(WCODE[r.code] || ("código " + r.code)), (r.code === 45 || r.code === 48) ? 0.85 : 0.05, "Los códigos 45 y 48 son niebla explícita"),
+    bar("Señal del modelo", Math.round((r.model ?? 0) * 100) + " %", r.model ?? 0, "Visibilidad y código combinados — pesa el 55 %"),
+    bar("Índice físico", Math.round(r.phys * 100) + " %", r.phys, "Condiciones de formación — pesa el 45 %"),
+    bar("Precipitación del tramo", num(r.pr) + " mm", r.pr > 0.6 ? 0.1 : 0.9, r.pr > 0.6 ? "Lloviendo: penaliza la formación de niebla" : "Sin lluvia que lave la capa"),
+    bar("Rachas máximas", r.gu == null ? "—" : num(r.gu, 0) + " km/h", r.gu == null ? 0.5 : 1 - ramp(r.gu, 10, 35), "Por encima de 30 km/h la niebla no cuaja")
+  ].join("");
+
+  const kind = seaKind(r), sp = pickSpot(r);
+  $("f-photo-sub").textContent = `${r.photo} de 100 · ${photoLevel(r.photo).label.toLowerCase()}`;
+  $("factors-c").innerHTML = [
+    bar("Luz disponible", r.lightName, r.light,
+      `Sol a ${num(r.sunAlt)}°${r.sunAlt > -6 ? ` · azimut ${Math.round(r.sunAz)}°` : ""} — la dorada y la azul son las que valen`),
+    bar("Luna", Math.round(r.moonFrac * 100) + " % · " + moonName(r.moonPhase), r.moonBoost,
+      r.moonAlt > 2 ? `A ${num(r.moonAlt, 0)}° sobre el horizonte: alumbra el banco de noche` : "Bajo el horizonte: de noche no aporta nada"),
+    bar("Cielo por encima", Math.round(0.65 * (r.cMid ?? 0) + 0.35 * (r.cHigh ?? 0)) + " % tapado", r.sky,
+      `Nubosidad media ${Math.round(r.cMid ?? 0)} % y alta ${Math.round(r.cHigh ?? 0)} % — son las que impiden que el sol ilumine`),
+    bar("Techo del banco", topTxt(r), r.sea,
+      !hasInv(r) ? "Sin inversión no hay techo: ese número es la capa de mezcla diurna"
+        : r.top == null ? "Sin capa límite para estimarlo"
+        : `Cauce ${RIVER} m · casco ${CASCO} m · miradores ${MIRADOR} m`),
+    bar("Inversión térmica", r.inv == null ? "—" : num(r.inv) + " °C", r.inv == null ? 0.5 : clamp(ramp(r.inv, 0.5, 4)),
+      "925 hPa menos superficie: positiva es aire cálido tapando el valle"),
+    bar("Puntuación de foto", r.photo + " / 100", r.photo / 100, esc(kind.t))
+  ].join("") + `<p style="margin-top:10px;font-size:.84rem;color:var(--muted)">${esc(kind.s)}</p>`
+    + `<p style="margin-top:6px;font-size:.84rem;color:var(--muted)">Desde <b>${esc(sp.spot.name)}</b> (${sp.spot.alt} m): ${esc(sp.dir.t)}.</p>`;
+
+  $("models").innerHTML = seriesAt(SEL).map(({ name, res, row }) => {
+    const l = levelOf(row.p);
+    return `<div class="model" style="--risk:${l.risk}">
+      <span class="mname">${esc(name)}</span>
+      <span class="mres">${esc(res)}</span>
+      <span class="mval">${row.p} %</span>
+      <span class="mres">vis. ${esc(visTxt(row.vis))}</span>
+    </div>`;
+  }).join("");
+  $("factors-card").hidden = false;
+}
+
+/* ---------- noche a noche ---------- */
+function paintNights() {
+  const list = WINDOWS.slice().sort(ORDER === "photo"
+    ? (a, b) => b.shotPeak.photo - a.shotPeak.photo || (a.d < b.d ? -1 : 1)
+    : (a, b) => b.fogPeak.p - a.fogPeak.p || (a.d < b.d ? -1 : 1));
+  const top = list.length ? list[0] : null;
+
+  $("nights").innerHTML = list.map(w => {
+    const { d, nd, fogPeak, shotPeak, sp, spot } = w;
+    const lv = levelOf(fogPeak.p), pl = photoLevel(shotPeak.photo);
+    const agree = sp && sp.n > 1
+      ? `${seriesAt(fogPeak.i).filter(x => x.row.p >= 50).length} de ${sp.n} modelos ≥ 50 %`
+      : "un solo modelo";
+    const risk = ORDER === "photo" ? pl.risk : lv.risk;
+    return `<div class="night${w === top ? " pick" : ""}" style="--risk:${risk}">
+      <span class="when">${esc(labelDay(d, { weekday: "short", day: "numeric" }))} → ${esc(labelDay(nd, { day: "numeric", month: "short" }))}</span>
+      <span class="pct">${ORDER === "photo" ? shotPeak.photo : fogPeak.p + " %"}</span>
+      <span class="lbl" style="color:${risk}">${esc(ORDER === "photo" ? pl.label : lv.label)}</span>
+      <span class="peak">${ORDER === "photo"
+        ? `niebla ${fogPeak.p} % · máx. ${hhmm(fogPeak.t)}`
+        : `máx. ${hhmm(fogPeak.t)} · vis. ${esc(visTxt(fogPeak.vis))}`}</span>
+      <span class="agree">${esc(agree)}</span>
+      <span class="shotline">
+        <span class="sp">${esc(windowText(w))} · ${shotPeak.photo} de foto</span>
+        <span class="sw">${esc(shotPeak.lightName)} · luna ${Math.round(shotPeak.moonFrac * 100)} % · techo ${esc(topTxt(shotPeak))}</span>
+        <span class="sx">${esc(spot.spot.name)} — ${esc(spot.dir.t)}</span>
+      </span>
+    </div>`;
+  }).join("");
+  $("week-card").hidden = false;
+}
+
+/* ---------- exportar las ventanas al calendario ---------- */
+const icsEsc = s => String(s).replace(/([\\,;])/g, "\\$1").replace(/\n/g, "\\n");
+const icsStamp = ms => new Date(ms).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+/* RFC 5545 corta las líneas a 75 octetos; sin plegar, Calendario y Outlook se atragantan
+   con las descripciones largas. Se cuenta en bytes para no partir una tilde por la mitad. */
+function icsFold(line) {
+  const enc = new TextEncoder(), parts = [];
+  let cur = "", n = 0;
+  for (const ch of line) {
+    const w = enc.encode(ch).length;
+    if (n + w > (parts.length ? 72 : 73)) { parts.push(cur); cur = ""; n = 0; }
+    cur += ch; n += w;
+  }
+  parts.push(cur);
+  return parts.join("\r\n ");
+}
+function buildIcs() {
+  const useful = WINDOWS.filter(w => w.shotPeak.photo >= 25);
+  const list = (useful.length ? useful : WINDOWS).slice().sort((a, b) => a.d < b.d ? -1 : 1);
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "CALSCALE:GREGORIAN", "PRODID:-//Niebla en Toledo//ES",
+                 "X-WR-CALNAME:Niebla en Toledo"];
+  for (const w of list) {
+    const r = w.shotPeak, kind = seaKind(r), sp = w.spot;
+    const start = w.from.ms, end = w.to.ms + 3600000;
+    lines.push("BEGIN:VEVENT",
+      "UID:" + w.from.t.replace(/[^0-9T]/g, "") + "-niebla-toledo",
+      "DTSTAMP:" + icsStamp(Date.now()),
+      "DTSTART:" + icsStamp(start),
+      "DTEND:" + icsStamp(end),
+      "SUMMARY:" + icsEsc(`Niebla en Toledo · ${r.photo}/100 · ${kind.t}`),
+      "LOCATION:" + icsEsc(sp.spot.name + ", Toledo"),
+      "GEO:" + sp.spot.lat + ";" + sp.spot.lon,
+      "DESCRIPTION:" + icsEsc(
+        `Probabilidad de niebla ${w.fogPeak.p} %, máximo a las ${hhmm(w.fogPeak.t)}. ${kind.s} `
+        + `Luz: ${r.lightName}, sol a ${num(r.sunAlt)}°. Luna al ${Math.round(r.moonFrac * 100)} % (${moonName(r.moonPhase)}). `
+        + `Desde ${sp.spot.name} (${sp.spot.alt} m): ${sp.dir.t}, ${sp.dir.why}. `
+        + `Estimación orientativa; vuelve a mirar el día antes.`),
+      "BEGIN:VALARM", "TRIGGER:-PT45M", "ACTION:DISPLAY",
+      "DESCRIPTION:" + icsEsc("Niebla en Toledo: " + sp.spot.name), "END:VALARM",
+      "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.map(icsFold).join("\r\n") + "\r\n";
+}
+function downloadIcs() {
+  if (!WINDOWS.length) return;
+  const blob = new Blob([buildIcs()], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "niebla-toledo.ics";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- observación oficial de AEMET ---------- */
+const AEMET_KEY_DEFAULT = window.AEMET_KEY_DEFAULT || "";
+const LS_KEY = "niebla-toledo:aemet-key", LS_ST = "niebla-toledo:aemet-station";
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+
+const AEMET_API = "https://opendata.aemet.es/opendata/api";
+const AEMET_STATION = "3260B";   // Toledo; si no publica visibilidad se busca la más cercana que sí
+let OBS = null;
+
+function kmBetween(la1, lo1, la2, lo2) {
+  const R = 6371, rad = d => d * Math.PI / 180;
+  const dLa = rad(la2 - la1), dLo = rad(lo2 - lo1);
+  const a = Math.sin(dLa / 2) ** 2 + Math.cos(rad(la1)) * Math.cos(rad(la2)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/* AEMET devuelve errores internos poco legibles (p. ej. del parser de JWT): los traducimos. */
+function aemetError(estado, desc) {
+  const d = String(desc || "");
+  if (estado === 401 || /jwt|api\s*key/i.test(d))
+    return "la clave no es válida. Revísala o pide una nueva en el alta de usuario de AEMET";
+  if (estado === 404) return "AEMET no tiene datos para esa estación en este momento";
+  if (estado === 429) return "has superado el límite de peticiones de AEMET; espera un minuto";
+  return d || ("AEMET devolvió el estado " + estado);
+}
+
+/* AEMET responde en dos pasos: la API devuelve un enlace y el enlace, los datos. */
+async function aemetGet(path, key) {
+  const sep = path.includes("?") ? "&" : "?";
+  const meta = await fetch(`${AEMET_API}${path}${sep}api_key=${encodeURIComponent(key)}`);
+  const head = await meta.json().catch(() => null);
+  if (!head) throw new Error("AEMET devolvió una respuesta ilegible");
+  if (head.estado && head.estado !== 200) throw new Error(aemetError(head.estado, head.descripcion));
+  if (!head.datos) throw new Error("AEMET no devolvió enlace de datos");
+  const res = await fetch(head.datos);
+  const ct = res.headers.get("content-type") || "";
+  const enc = /8859|latin/i.test(ct) ? "iso-8859-15" : "utf-8";
+  const txt = new TextDecoder(enc).decode(await res.arrayBuffer());
+  return JSON.parse(txt);
+}
+
+async function resolveStation(key) {
+  const cached = lsGet(LS_ST);
+  if (cached) return cached;
+  try {
+    const d = await aemetGet(`/observacion/convencional/datos/estacion/${AEMET_STATION}`, key);
+    if (Array.isArray(d) && d.some(o => o.vis != null)) { lsSet(LS_ST, AEMET_STATION); return AEMET_STATION; }
+  } catch (e) { /* seguimos buscando */ }
+  const all = await aemetGet("/observacion/convencional/todas", key);
+  let best = null;
+  for (const o of all) {
+    if (o.vis == null || o.lat == null || o.lon == null) continue;
+    const d = kmBetween(LAT, LON, o.lat, o.lon);
+    if (d > 80) continue;
+    if (!best || d < best.d) best = { id: o.idema, d };
+  }
+  if (!best) throw new Error("ninguna estación a menos de 80 km publica visibilidad ahora mismo");
+  lsSet(LS_ST, best.id);
+  return best.id;
+}
+
+function aemetMsg(text, ok) {
+  const el = $("aemet-msg");
+  el.hidden = !text;
+  el.className = "aemet-msg" + (ok ? " ok" : "");
+  el.textContent = text || "";
+}
+
+async function loadAemet() {
+  const key = lsGet(LS_KEY);
+  $("aemet-reset").hidden = !key;
+  if (!key) { $("aemet-setup").hidden = false; $("aemet-live").hidden = true; OBS = null; aemetMsg(""); return; }
+  aemetMsg("Consultando la observación de AEMET…", true);
+  try {
+    const st = await resolveStation(key);
+    const rows = (await aemetGet(`/observacion/convencional/datos/estacion/${st}`, key))
+      .filter(o => o && o.fint).sort((a, b) => a.fint < b.fint ? -1 : 1);
+    if (!rows.length) throw new Error("la estación no ha publicado observaciones recientes");
+    const withVis = rows.filter(o => o.vis != null);
+    OBS = { last: rows[rows.length - 1], lastVis: withVis[withVis.length - 1] || null, station: st, n: rows.length };
+    $("aemet-setup").hidden = true;
+    $("aemet-live").hidden = false;
+    aemetMsg("", true);
+    paintAemet();
+    paintVerdict();
+  } catch (e) {
+    $("aemet-setup").hidden = false;
+    $("aemet-live").hidden = true;
+    OBS = null;
+    aemetMsg("No se pudo consultar AEMET: " + (e && e.message ? e.message : e), false);
+  }
+}
+
+function paintAemet() {
+  if (!OBS) return;
+  const o = OBS.lastVis || OBS.last;
+  const visM = o.vis == null ? null : o.vis * 1000;                 // AEMET da la visibilidad en km
+  const lv = visM == null ? LEVELS[LEVELS.length - 1]
+    : levelOf(visM < 1000 ? 90 : visM < 5000 ? 45 : visM < 10000 ? 20 : 5);
+  const cells = [
+    ["Visibilidad", visM == null ? "n/d" : visTxt(visM), true],
+    ["Temperatura", o.ta == null ? "—" : num(o.ta) + " °C"],
+    ["P. de rocío", o.tpr == null ? "—" : num(o.tpr) + " °C"],
+    ["Humedad", o.hr == null ? "—" : Math.round(o.hr) + " %"],
+    ["Viento", o.vv == null ? "—" : num(o.vv * 3.6, 0) + " km/h"],
+    ["Presión", o.pres == null ? "—" : num(o.pres, 0) + " hPa"]
+  ];
+  $("obs").innerHTML = cells.map(([k, v, lead]) =>
+    `<div class="cell${lead ? " lead" : ""}" style="--risk:${lv.risk}"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`
+  ).join("");
+
+  // contraste con lo que el modelo decía para esa misma hora
+  const stamp = o.fint.slice(0, 13);
+  const row = ROWS.find(r => r && r.t.slice(0, 13) === stamp);
+  let txt;
+  if (visM == null) {
+    txt = "Esta estación no publica visibilidad; el resto de variables sí sirven para validar el modelo.";
+  } else if (row) {
+    const mv = row.vis;
+    const dep = o.ta != null && o.tpr != null ? o.ta - o.tpr : null;
+    const diff = mv == null ? null : Math.round((visM - mv) / 100) / 10;
+    txt = `Para esa misma hora el modelo daba ${visTxt(mv)} de visibilidad y un ${row.p} % de probabilidad`
+      + (diff == null ? ". " : `, o sea ${Math.abs(diff)} km ${diff > 0 ? "menos" : "más"} de los medidos. `)
+      + (dep == null ? "" : `La estación mide una depresión del punto de rocío de ${num(dep)} °C. `)
+      + (visM < 1000 ? "Hay niebla ahora mismo." : visM < 5000 ? "Hay bruma ahora mismo." : "Sin niebla en la estación.");
+  } else {
+    txt = visM < 1000 ? "Hay niebla ahora mismo en la estación." : "Sin niebla en la estación ahora mismo.";
+  }
+  $("aemet-contrast").textContent = txt;
+
+  const hora = o.fint.slice(11, 16);
+  const dist = o.lat != null && o.lon != null ? ` · a ${num(kmBetween(LAT, LON, o.lat, o.lon), 0)} km del centro` : "";
+  $("aemet-src").textContent = `Estación ${OBS.station}${o.ubi ? " · " + o.ubi : ""}${o.alt != null ? " · " + Math.round(o.alt) + " m" : ""}${dist} · observación de las ${hora}`;
+}
+
+/* ---------- METAR de aeródromos ----------
+   aviationweather.gov publica visibilidad medida, pero no manda cabeceras CORS, así que el
+   navegador no puede llamarla directamente. serve.py hace de proxy en /api/metar y añade
+   las cabeceras. Si la app se sirve como fichero estático, el proxy no existe y la tarjeta
+   simplemente no aparece. */
+const AERO = [
+  { id: "LEGT", name: "Getafe",         lat: 40.2942, lon: -3.7236 },
+  { id: "LEVS", name: "Cuatro Vientos", lat: 40.3711, lon: -3.7853 },
+  { id: "LEMD", name: "Barajas",        lat: 40.4719, lon: -3.5626 },
+  { id: "LETO", name: "Torrejón",       lat: 40.4967, lon: -3.4589 }
+];
+
+/* El METAR da la visibilidad en millas terrestres: "6+", "1 1/2", "0.25"… */
+function metarVis(v) {
+  if (v == null) return null;
+  const s = String(v).trim();
+  const MI = 1609.34;
+  let m = s.match(/^(\d+(?:\.\d+)?)\+$/);
+  if (m) return { m: +m[1] * MI, plus: true };
+  m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+  if (m) return { m: (+m[1] + (+m[2]) / (+m[3])) * MI };
+  m = s.match(/^(\d+)\/(\d+)$/);
+  if (m) return { m: ((+m[1]) / (+m[2])) * MI };
+  const n = parseFloat(s);
+  return Number.isNaN(n) ? null : { m: n * MI };
+}
+
+async function loadMetar() {
+  try {
+    const res = await fetch("/api/metar?ids=" + AERO.map(a => a.id).join(",") + "&hours=3");
+    if (!res.ok) throw new Error("proxy no disponible");
+    const data = await res.json();
+    if (!Array.isArray(data) || !data.length) throw new Error("sin observaciones");
+
+    const latest = new Map();
+    for (const o of data) {
+      const prev = latest.get(o.icaoId);
+      if (!prev || o.reportTime > prev.reportTime) latest.set(o.icaoId, o);
+    }
+    const rows = AERO
+      .map(a => Object.assign({}, a, { obs: latest.get(a.id), km: kmBetween(LAT, LON, a.lat, a.lon) }))
+      .filter(r => r.obs)
+      .sort((a, b) => a.km - b.km);
+    if (!rows.length) throw new Error("sin observaciones");
+
+    $("metar-list").innerHTML = rows.map(r => {
+      const v = metarVis(r.obs.visib);
+      const lv = v == null ? LEVELS[LEVELS.length - 1]
+        : levelOf(v.m < 1000 ? 90 : v.m < 5000 ? 45 : v.m < 10000 ? 20 : 5);
+      const txt = v == null ? "n/d" : (v.plus ? "> " : "") + visTxt(v.m);
+      const dep = (r.obs.temp != null && r.obs.dewp != null) ? r.obs.temp - r.obs.dewp : null;
+      return `<div class="model" style="--risk:${lv.risk}">
+        <span class="mname">${esc(r.name)} · ${esc(r.id)}</span>
+        <span class="mres">a ${num(r.km, 0)} km de Toledo</span>
+        <span class="mval">${esc(txt)}</span>
+        <span class="mres">${dep == null ? "" : "T−Td " + num(dep) + " °C · "}${esc(String(r.obs.reportTime || "").slice(11, 16))} UTC</span>
+      </div>`;
+    }).join("");
+
+    const fog = rows.filter(r => { const v = metarVis(r.obs.visib); return v && !v.plus && v.m < 1000; });
+    $("metar-src").textContent = fog.length
+      ? `Con niebla ahora mismo: ${fog.map(r => r.name).join(", ")}. Si la cuenca del Tajo está tapada, Toledo suele ir detrás.`
+      : "Ninguno de los cuatro declara niebla en este momento.";
+    $("metar-card").hidden = false;
+  } catch (e) {
+    $("metar-card").hidden = true;   // servido como fichero estático, sin proxy
+  }
+}
+
+/* ---------- cámara ----------
+   SkylineWebcams no permite incrustar el vídeo: bloquea el iframe con X-Frame-Options y,
+   si se pide el stream HLS desde otro origen, devuelve segmentos de aviso de copyright en
+   lugar de la cámara. Su fotograma de incrustación sí es público, así que guardamos los
+   que van llegando mientras la página está abierta: para vigilar niebla, ver cómo se forma
+   el banco en la última hora vale más que el directo. */
+const FRAME_EVERY = 5 * 60 * 1000;   // un fotograma a la tira cada 5 min
+const FRAMES_MAX  = 12;              // ≈ la última hora
+let FRAMES = [], VIEWING = null, lastFrameAt = 0;
+
+const camTime = d => new Intl.DateTimeFormat("es-ES", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(d);
+
+function refreshCam() {
+  const url = CAM_IMG + "?t=" + Date.now();
+  const probe = new Image();                 // cargamos aparte para seguir guardando fotogramas
+  probe.onload = () => {                     // aunque haya uno congelado en pantalla
+    const now = new Date();
+    if (VIEWING === null) {
+      $("cam-img").src = url;
+      $("cam-stamp").textContent = `Fotograma recogido a las ${camTime(now)} · Puente de San Martín, Toledo`;
+    }
+    if (now - lastFrameAt >= FRAME_EVERY) {
+      lastFrameAt = +now;
+      FRAMES.push({ url, at: now });
+      if (FRAMES.length > FRAMES_MAX) FRAMES.shift();
+      paintStrip();
+    }
+  };
+  probe.onerror = () => {
+    if (VIEWING === null) $("cam-stamp").textContent = "No se pudo recoger el fotograma. Abre la emisión en directo con el enlace.";
+  };
+  probe.src = url;
+}
+
+function paintStrip() {
+  if (FRAMES.length < 2) return;
+  $("cam-strip").hidden = false;
+  $("cam-thumbs").innerHTML = FRAMES.map((f, k) =>
+    `<button type="button" data-k="${k}" aria-pressed="${VIEWING === k}" title="Fotograma de las ${camTime(f.at)}">
+       <img src="${f.url}" alt="Fotograma de las ${camTime(f.at)}"><span class="at">${camTime(f.at)}</span>
+     </button>`
+  ).join("") + `<button type="button" data-k="live" aria-pressed="${VIEWING === null}" title="Volver al último fotograma">
+       <img src="${FRAMES[FRAMES.length - 1].url}" alt="Último fotograma"><span class="at">ahora</span></button>`;
+}
+
+$("cam-thumbs").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-k]");
+  if (!b) return;
+  const k = b.dataset.k;
+  if (k === "live") { VIEWING = null; refreshCam(); }
+  else {
+    VIEWING = Number(k);
+    const f = FRAMES[VIEWING];
+    $("cam-img").src = f.url;
+    $("cam-stamp").textContent = `Fotograma congelado de las ${camTime(f.at)} · pulsa «ahora» para volver al directo`;
+  }
+  paintStrip();
+});
+
+/* ---------- arranque ---------- */
+const LS_RNG = "niebla-toledo:rango", LS_ORD = "niebla-toledo:orden";
+
+function setRange(r, save) {
+  RANGE = r;
+  $("rng-48").setAttribute("aria-pressed", String(r === 48));
+  $("rng-168").setAttribute("aria-pressed", String(r === 168));
+  $("chart-title").textContent = r === 48 ? "Próximas 48 horas" : "Próximos 7 días";
+  if (save) lsSet(LS_RNG, String(r));
+  if (ROWS.length) paintChart();
+}
+function setOrder(o, save) {
+  ORDER = o;
+  $("ord-photo").setAttribute("aria-pressed", String(o === "photo"));
+  $("ord-fog").setAttribute("aria-pressed", String(o === "fog"));
+  if (save) lsSet(LS_ORD, o);
+  if (WINDOWS.length) paintNights();
+}
+
+async function load() {
+  const btn = $("reload");
+  btn.disabled = true;
+  $("status").className = "msg";
+  $("status").hidden = false;
+  $("status").textContent = "Consultando los modelos…";
+  try {
+    const [main, ens] = await Promise.all([fetchMain(), fetchEnsemble()]);
+    if (typeof main.elevation === "number") ELEV = main.elevation;
+    ROWS = buildSeries(main.hourly, "");
+    enrichPhoto(ROWS);
+    SERIES = [{ id: "best_match", name: "best_match", res: "mezcla automática", rows: ROWS }];
+    if (ens && ens.hourly.time.length === main.hourly.time.length) {
+      for (const m of ENS) {
+        const rows = buildSeries(ens.hourly, "_" + m.id);
+        if (rows.some(Boolean)) SERIES.push({ id: m.id, name: m.name, res: m.res, rows });
+      }
+    }
+
+    const key = madridNowKey();
+    let idx = ROWS.findIndex(r => r && r.t.slice(0, 13) === key);
+    if (idx < 0) idx = ROWS.findIndex(r => r && r.t.slice(0, 13) >= key);
+    START = Math.max(0, idx < 0 ? 0 : idx);
+    SEL = START;
+
+    $("status").hidden = true;
+    $("chart-card").hidden = false;
+    WINDOWS = nightWindows();
+    paintVerdict(); paintShot(); paintChart(); paintFactors(); paintNights();
+
+    $("stamp").textContent = SERIES.length + " modelos · actualizado "
+      + new Intl.DateTimeFormat("es-ES", { timeZone: TZ, hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }).format(new Date()) + " h";
+  } catch (e) {
+    $("status").className = "msg err";
+    $("status").textContent = "No se pudo cargar la predicción: " + (e && e.message ? e.message : e) + ". Comprueba la conexión y vuelve a intentarlo.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("reload").addEventListener("click", () => { load(); loadAemet(); loadMetar(); });
+$("cam-refresh").addEventListener("click", refreshCam);
+$("rng-48").addEventListener("click", () => setRange(48, true));
+$("rng-168").addEventListener("click", () => setRange(168, true));
+$("ord-photo").addEventListener("click", () => setOrder("photo", true));
+$("ord-fog").addEventListener("click", () => setOrder("fog", true));
+$("ics").addEventListener("click", downloadIcs);
+
+/* El gráfico también se recorre con el teclado: sin esto solo existía para el ratón. */
+$("chart").addEventListener("keydown", ev => {
+  const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -6, PageDown: 6 }[ev.key];
+  if (step == null && ev.key !== "Home" && ev.key !== "End") return;
+  if (!ROWS.length) return;
+  ev.preventDefault();
+  const lo = START, hi = Math.min(ROWS.length - 1, START + RANGE);
+  let next = Math.round(clamp(ev.key === "Home" ? lo : ev.key === "End" ? hi : SEL + step, lo, hi));
+  while (next <= hi && !ROWS[next]) next++;
+  if (ROWS[next]) { SEL = next; paintChart(); paintFactors(); }
+});
+$("aemet-form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const v = $("aemet-key").value.trim();
+  if (!v) { aemetMsg("Pega la clave que te ha enviado AEMET.", false); return; }
+  lsSet(LS_KEY, v);
+  lsDel(LS_ST);
+  $("aemet-key").value = "";
+  loadAemet();
+});
+$("aemet-reset").addEventListener("click", () => {
+  lsDel(LS_KEY); lsDel(LS_ST); OBS = null;
+  $("aemet-reset").hidden = true;
+  $("aemet-live").hidden = true;
+  $("aemet-setup").hidden = false;
+  aemetMsg("Clave borrada de este navegador.", true);
+  paintVerdict();
+});
+window.addEventListener("resize", () => { if (ROWS.length) paintChart(); });
+
+setRange(lsGet(LS_RNG) === "48" ? 48 : 168, false);
+setOrder(lsGet(LS_ORD) === "fog" ? "fog" : "photo", false);
+if (!lsGet(LS_KEY)) lsSet(LS_KEY, AEMET_KEY_DEFAULT);
+refreshCam();
+load();
+loadAemet();
+loadMetar();
+setInterval(() => { load(); loadAemet(); loadMetar(); }, 15 * 60 * 1000);
+setInterval(refreshCam, 60 * 1000);
+</script>
+</body>
+</html>
