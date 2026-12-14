@@ -300,15 +300,20 @@ async function getJson(url) {
 async function fetchMain() {
   let last = null;
   for (const extra of EXTRA_TRY) {
-    try { return await getJson(`${baseUrl()}&models=best_match&hourly=${CORE.concat(extra).join(",")}`); }
+    try { return await getJson(mainUrl(extra)); }
     catch (e) { last = e; }
   }
   throw last || new Error("no se pudo contactar con Open-Meteo");
 }
-function fetchEnsemble() {
+const mainUrl = extra => `${baseUrl()}&models=best_match&hourly=${CORE.concat(extra).join(",")}`;
+const ensembleUrl = () => {
   const vars = ["temperature_2m","relative_humidity_2m","dew_point_2m","precipitation","weather_code","cloud_cover_low","wind_speed_10m","wind_gusts_10m","pressure_msl","visibility"];
-  return getJson(`${baseUrl()}&models=${ENS.map(m => m.id).join(",")}&hourly=${vars.join(",")}`).catch(() => null);
-}
+  return `${baseUrl()}&models=${ENS.map(m => m.id).join(",")}&hourly=${vars.join(",")}`;
+};
+function fetchEnsemble() { return getJson(ensembleUrl()).catch(() => null); }
+
+/* Identificador estable de un mirador (para la URL): el del JSON o, si falta, el nombre sin tildes. */
+const spotId = s => s.id || String(s.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 /* ---------- cálculo ---------- */
 function buildSeries(h, sfx) {

@@ -263,6 +263,16 @@ svg.chart text { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .shot-body .when { font: 500 .88rem var(--mono); color: var(--fg); }
 .shot-body .detail { color: var(--muted); font-size: .9rem; }
 .muted { color: var(--muted); }
+.summary { margin: 0 0 14px; padding: 12px 16px; border-left: 4px solid var(--accent); background: var(--surface); border-radius: 8px; font-size: 1.02rem; box-shadow: var(--shadow); }
+.summary a { color: inherit; font-weight: 600; }
+.sk { background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: sk 1.3s linear infinite; border-radius: 8px; }
+@keyframes sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+details.card > summary.card-sum { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+details.card > summary.card-sum h2 { display: inline; margin: 0; }
+details.card[open] > summary.card-sum { margin-bottom: 10px; }
+.night[data-nd] { cursor: pointer; }
+.night.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
 .acc-grid { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 10px 0; }
 .acc-table { border-collapse: collapse; font-size: .86rem; }
 .acc-table th, .acc-table td { padding: 5px 12px; text-align: right; border-bottom: 1px solid var(--line); }
@@ -355,7 +365,19 @@ details li { margin-bottom: 5px; }
     </div>
   </header>
 
+  <noscript>
+    <p class="msg err">Esta página necesita JavaScript para calcular la previsión de niebla en el navegador. Sin él solo verás este aviso; actívalo o prueba con otro navegador.</p>
+    <style>#skeleton, #status { display: none; }</style>
+  </noscript>
+
+  <p id="summary" class="summary" hidden></p>
+
   <div id="status" class="msg">Consultando los modelos…</div>
+
+  <div id="skeleton" aria-hidden="true">
+    <div class="card"><div class="sk" style="height:84px"></div></div>
+    <div class="card"><div class="sk" style="height:20px;width:45%"></div><div class="sk" style="height:96px;margin-top:14px"></div><div class="sk" style="height:56px;margin-top:14px"></div></div>
+  </div>
 
   <section class="verdict" id="verdict" hidden>
     <div class="gauge"><b id="v-pct">–</b><span>%</span></div>
@@ -370,10 +392,11 @@ details li { margin-bottom: 5px; }
   <section class="shot" id="shot" hidden>
     <header>
       <div>
-        <h2>La mejor ventana para fotografiar</h2>
+        <h2 id="shot-title">La mejor ventana para fotografiar</h2>
         <p style="color:var(--muted);font-size:.85rem;margin-top:2px">Niebla y luz tienen que coincidir: se puntúa cada hora cruzando el nivel de niebla, altura del sol y de la luna, cielo limpio por encima y techo estimado del banco.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="ghost" id="shot-reset" type="button" hidden>Ver la mejor de la semana</button>
         <button class="ghost" id="share" type="button">Compartir imagen</button>
         <button class="ghost" id="ics" type="button">Añadir al calendario</button>
       </div>
@@ -448,34 +471,6 @@ details li { margin-bottom: 5px; }
     </div>
   </section>
 
-  <section class="card" id="aemet-card">
-    <header>
-      <div>
-        <h2>Visibilidad medida — AEMET</h2>
-        <p>Observación oficial de la estación más cercana, para contrastar el modelo con lo que de verdad está pasando.</p>
-      </div>
-      <button class="ghost" id="aemet-reset" type="button" hidden>Cambiar clave</button>
-    </header>
-
-    <details id="aemet-setup" class="aemet-adv" hidden>
-      <summary>Opción avanzada: usar tu propia clave de AEMET</summary>
-      <p class="aemet-intro">La web publica sola la observación de AEMET (la consulta una Action cada hora), así que normalmente no hace falta nada. Si esos datos no están disponibles, puedes usar tu propia clave. AEMET OpenData es gratuita, pero pide una clave personal. Se solicita en un minuto en el
-        <a href="https://opendata.aemet.es/centrodedescargas/altaUsuario" target="_blank" rel="noopener">alta de usuario de AEMET</a>
-        y llega por correo. La clave se guarda solo en este navegador y únicamente viaja a la propia AEMET.</p>
-      <form id="aemet-form" class="aemet-form">
-        <label class="vh" for="aemet-key">Clave de AEMET OpenData</label>
-        <input id="aemet-key" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave de AEMET">
-        <button class="ghost" type="submit">Guardar y consultar</button>
-      </form>
-    </details>
-    <p id="aemet-msg" class="aemet-msg" hidden></p>
-
-    <div id="aemet-live" hidden>
-      <div class="obs" id="obs"></div>
-      <p class="contrast" id="aemet-contrast"></p>
-      <p class="aemet-src" id="aemet-src"></p>
-    </div>
-  </section>
 
   <section class="card" id="metar-card" hidden>
     <header>
@@ -537,6 +532,35 @@ details li { margin-bottom: 5px; }
     </header>
     <div class="nights" id="nights"></div>
   </section>
+
+  <details class="card" id="aemet-card">
+    <summary class="card-sum"><h2>Visibilidad medida — AEMET</h2><span id="aemet-sum" class="muted">consultando…</span></summary>
+    <header>
+      <div>
+        <p>Observación oficial de la estación más cercana, para contrastar el modelo con lo que de verdad está pasando.</p>
+      </div>
+      <button class="ghost" id="aemet-reset" type="button" hidden>Cambiar clave</button>
+    </header>
+
+    <details id="aemet-setup" class="aemet-adv" hidden>
+      <summary>Opción avanzada: usar tu propia clave de AEMET</summary>
+      <p class="aemet-intro">La web publica sola la observación de AEMET (la consulta una Action cada hora), así que normalmente no hace falta nada. Si esos datos no están disponibles, puedes usar tu propia clave. AEMET OpenData es gratuita, pero pide una clave personal. Se solicita en un minuto en el
+        <a href="https://opendata.aemet.es/centrodedescargas/altaUsuario" target="_blank" rel="noopener">alta de usuario de AEMET</a>
+        y llega por correo. La clave se guarda solo en este navegador y únicamente viaja a la propia AEMET.</p>
+      <form id="aemet-form" class="aemet-form">
+        <label class="vh" for="aemet-key">Clave de AEMET OpenData</label>
+        <input id="aemet-key" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave de AEMET">
+        <button class="ghost" type="submit">Guardar y consultar</button>
+      </form>
+    </details>
+    <p id="aemet-msg" class="aemet-msg" hidden></p>
+
+    <div id="aemet-live" hidden>
+      <div class="obs" id="obs"></div>
+      <p class="contrast" id="aemet-contrast"></p>
+      <p class="aemet-src" id="aemet-src"></p>
+    </div>
+  </details>
 
   <section class="card" id="align-card">
     <header>
@@ -701,9 +725,15 @@ function reason(r) {
 }
 
 /* ---------- la mejor ventana para fotografiar ---------- */
+/* Noche elegida (por el usuario o por la URL): se identifica por la fecha de la mañana (w.nd). */
+let SELDAY = null, HASH_DAY = null;
+const bestWindow = () => WINDOWS.reduce((a, b) => (b.shotPeak.photo > a.shotPeak.photo ? b : a));
+const shotWindow = () => (SELDAY && WINDOWS.find(w => w.nd === SELDAY)) || bestWindow();
 function paintShot() {
   if (!WINDOWS.length) return;
-  const best = WINDOWS.reduce((a, b) => (b.shotPeak.photo > a.shotPeak.photo ? b : a));
+  const best = shotWindow();
+  $("shot-title").textContent = SELDAY && best.nd === SELDAY ? "Ventana elegida para fotografiar" : "La mejor ventana para fotografiar";
+  $("shot-reset").hidden = !(SELDAY && best.nd === SELDAY);
   const r = best.shotPeak, lv = photoLevel(r.photo), kind = seaKind(r), sd = sunDay(dayOf(r.t));
 
   const el = $("shot");
@@ -748,6 +778,83 @@ function paintShot() {
     + (sd.sun.ocaso ? ` · ocaso ${clock(sd.sun.ocaso)}` : "")
     + mt("sale", "luna sale a las") + mt("pone", "se pone a las");
 }
+
+/* ---------- resumen de una frase ---------- */
+function paintSummary() {
+  const el = $("summary");
+  if (!WINDOWS.length) { el.hidden = true; return; }
+  const w = bestWindow(), r = w.shotPeak, lv = photoLevel(r.photo);
+  const today = dayOf(ROWS[START].t), d = dayOf(r.t);
+  const when = d === today ? "hoy" : d === nextDay(today) ? "mañana" : "el";
+  const day = labelDay(d, { weekday: "long", day: "numeric", month: "long" });
+  const link = `<a href="#${hashPlace()}/${esc(w.nd)}">${when === "el" ? "el " : when + ", "}${esc(day)}, ${esc(windowText(w))}</a>`;
+  el.innerHTML = r.photo < 15
+    ? `Esta semana no hay ninguna ventana útil para fotografiar niebla; la menos mala es ${link} en ${esc(w.spot.spot.name)} (${r.photo}/100).`
+    : `<b>Mejor ventana de la semana:</b> ${link} en ${esc(w.spot.spot.name)}, ${r.photo}/100 (${esc(lv.label.toLowerCase())}).`;
+  el.hidden = false;
+}
+
+/* ---------- enlaces compartibles: #lugar[/AAAA-MM-DD][/mirador] ----------
+   El lugar admite alias (barrancas = Barrancas de Burujón). La fecha es la de la mañana de la noche elegida. */
+const PLACE_ALIAS = { barrancas: "burujon", burujon: "burujon", toledo: "toledo" };
+const hashPlace = () => (PLACE.id === "burujon" ? "barrancas" : PLACE.id);
+let SPOT_PICKED = null, HASH_SPOT = null;
+function parseHash() {
+  const out = { place: null, day: null, spot: null };
+  let raw = location.hash.replace(/^#\/?/, "");
+  try { raw = decodeURIComponent(raw); } catch (e) {}
+  for (const tk of raw.split("/").filter(Boolean)) {
+    if (PLACE_ALIAS[tk]) out.place = PLACE_ALIAS[tk];
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(tk)) out.day = tk;
+    else out.spot = tk;
+  }
+  return out;
+}
+function writeHash() {
+  const h = "#" + hashPlace() + (SELDAY ? "/" + SELDAY : "") + (SPOT_PICKED ? "/" + SPOT_PICKED : "");
+  if (location.hash !== h) history.replaceState(null, "", location.pathname + location.search + h);
+}
+function selectDay(nd) {
+  SELDAY = nd && nd !== SELDAY ? nd : null;
+  writeHash();
+  const w = SELDAY && WINDOWS.find(x => x.nd === SELDAY);
+  if (w) SEL = w.shotPeak.i;
+  paintShot(); paintNights(); paintChart(); paintFactors();
+  try { paintFogMap(); } catch (e) {}
+  if (w) $("shot").scrollIntoView({ block: "start", behavior: "smooth" });
+}
+function applyHashSpot() {
+  if (!HASH_SPOT) return;
+  const k = SPOTS.findIndex(sp => spotId(sp) === HASH_SPOT);
+  if (k >= 0) { SPOT_SEL = k; SPOT_PICKED = HASH_SPOT; }
+  HASH_SPOT = null;
+}
+/* Aplica la URL actual. Devuelve true si cambió el lugar (hay que recargar). */
+function applyHash(initial) {
+  const h = parseHash();
+  let placeChanged = false;
+  if (h.place && h.place !== PLACE.id && PLACES[h.place]) {
+    try { localStorage.setItem(LS_PLACE, h.place); } catch (e) {}
+    applyPlace(h.place);
+    ROWS = []; SERIES = []; WINDOWS = [];
+    placeChanged = true;
+  }
+  HASH_DAY = h.day; HASH_SPOT = h.spot;
+  if (!h.day) SELDAY = null;
+  if (!h.spot) SPOT_PICKED = null;
+  if (!initial && !placeChanged && WINDOWS.length) { applyHashDay(); paintShot(); paintNights(); paintChart(); paintFactors(); }
+  return placeChanged;
+}
+window.addEventListener("hashchange", () => {
+  const changed = applyHash(false);
+  if (changed) { SPOT_SEL = 0; applyHashSpot(); paintPlaceChrome(); load(); } else { applyHashSpot(); paintSpotCard(); }
+});
+$("nights").addEventListener("click", ev => { const n = ev.target.closest(".night[data-nd]"); if (n && !ev.target.closest("a")) selectDay(n.dataset.nd); });
+$("nights").addEventListener("keydown", ev => {
+  const n = ev.target.closest(".night[data-nd]");
+  if (n && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); selectDay(n.dataset.nd); }
+});
+$("shot-reset").addEventListener("click", () => { SELDAY = null; writeHash(); paintShot(); paintNights(); });
 
 /* ---------- tendencia entre consultas ----------
    Guarda en este navegador una instantánea de cada madrugada (foto y niebla máximas) en cada carga y
@@ -969,7 +1076,7 @@ $("log-import").addEventListener("change", async ev => {
 /* ---------- tarjeta para compartir ---------- */
 async function shareCard() {
   if (!WINDOWS.length) return;
-  const best = WINDOWS.reduce((a, b) => (b.shotPeak.photo > a.shotPeak.photo ? b : a));
+  const best = shotWindow();
   const r = best.shotPeak, lv = photoLevel(r.photo), kind = seaKind(r), sp = best.spot.spot;
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v.replace(/^var\((--[\w-]+)\)$/, "$1")).trim() || "#2b6b8c";
   const W = 1080, H = 1350, c = document.createElement("canvas");
@@ -1077,7 +1184,7 @@ function paintSpotCard() {
 const mapsLink = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
 $("spot-seg").addEventListener("click", ev => {
   const b = ev.target.closest("button[data-k]");
-  if (b) { SPOT_SEL = Number(b.dataset.k); paintSpotCard(); }
+  if (b) { SPOT_SEL = Number(b.dataset.k); SPOT_PICKED = spotId(SPOTS[SPOT_SEL]); writeHash(); paintSpotCard(); }
 });
 
 /* ---------- gráfico ---------- */
@@ -1363,7 +1470,7 @@ function paintNights() {
       ? `${seriesAt(fogPeak.i).filter(x => x.row.p >= 50).length} de ${sp.n} modelos ≥ 50 %`
       : "un solo modelo";
     const risk = ORDER === "photo" ? pl.risk : lv.risk;
-    return `<div class="night${w === top ? " pick" : ""}" style="--risk:${risk}">
+    return `<div class="night${w === top ? " pick" : ""}${w.nd === SELDAY ? " sel" : ""}" style="--risk:${risk}" data-nd="${esc(w.nd)}" role="button" tabindex="0" aria-label="Ver la ventana del ${esc(labelDay(w.nd, { weekday: "long", day: "numeric", month: "long" }))}" aria-pressed="${w.nd === SELDAY}">
       <span class="when">${esc(labelDay(d, { weekday: "short", day: "numeric" }))} → ${esc(labelDay(nd, { day: "numeric", month: "short" }))}</span>
       <span class="pct">${ORDER === "photo" ? shotPeak.photo : fogPeak.p + " %"}</span>
       <span class="lbl" style="color:${risk}">${esc(ORDER === "photo" ? pl.label : lv.label)}</span>
@@ -1591,7 +1698,7 @@ async function loadAemet() {
   try { await loadAemetShared(); return; } catch (e) { /* sin datos compartidos: clave propia */ }
   const key = lsGet(LS_KEY);
   $("aemet-reset").hidden = !key;
-  if (!key) { $("aemet-setup").hidden = false; $("aemet-setup").open = true; $("aemet-live").hidden = true; OBS = null; aemetMsg(""); return; }
+  if (!key) { $("aemet-setup").hidden = false; $("aemet-setup").open = true; $("aemet-live").hidden = true; OBS = null; $("aemet-sum").textContent = "sin datos"; aemetMsg(""); return; }
   aemetMsg("Consultando la observación de AEMET…", true);
   try {
     const st = await resolveStation(key);
@@ -1609,6 +1716,7 @@ async function loadAemet() {
     $("aemet-setup").hidden = false;
     $("aemet-live").hidden = true;
     OBS = null;
+    $("aemet-sum").textContent = "sin datos";
     aemetMsg("No se pudo consultar AEMET: " + (e && e.message ? e.message : e), false);
   }
 }
@@ -1652,6 +1760,7 @@ function paintAemet() {
 
   const hora = o.fint.slice(11, 16);
   const dist = o.lat != null && o.lon != null ? ` · a ${num(kmBetween(LAT, LON, o.lat, o.lon), 0)} km del centro` : "";
+  $("aemet-sum").textContent = `${visM == null ? "sin visibilidad" : visTxt(visM)} · ${o.fint.slice(11, 16)} UTC`;
   $("aemet-src").textContent = `Estación ${OBS.station}${o.ubi ? " · " + o.ubi : ""}${o.alt != null ? " · " + Math.round(o.alt) + " m" : ""}${dist} · observación de las ${hora}`;
 }
 
@@ -1807,6 +1916,34 @@ function setOrder(o, save) {
   if (WINDOWS.length) paintNights();
 }
 
+const fmtT = ms => new Intl.DateTimeFormat("es-ES", { timeZone: TZ, hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }).format(new Date(ms));
+
+/* Última respuesta guardada (hasta 12 h) para pintar al instante mientras llega la nueva. */
+function peekCache() {
+  const get = url => { try { const h = JSON.parse(localStorage.getItem("fogcache:" + url) || "null"); return h && h.json && Date.now() - h.t < CACHE_MAX_MS ? h : null; } catch (e) { return null; } };
+  let main = null;
+  for (const extra of EXTRA_TRY) { main = get(mainUrl(extra)); if (main) break; }
+  if (!main) return null;
+  const ens = get(ensembleUrl());
+  return { main: main.json, ens: ens ? ens.json : null, t: Math.min(main.t, ens ? ens.t : main.t) };
+}
+
+/* Una noche por URL: se aplica cuando ya hay ventanas. */
+function applyHashDay() {
+  if (HASH_DAY) { SELDAY = HASH_DAY; HASH_DAY = null; }
+  if (SELDAY && !WINDOWS.some(w => w.nd === SELDAY)) SELDAY = null;
+  const w = SELDAY && WINDOWS.find(x => x.nd === SELDAY);
+  if (w) SEL = w.shotPeak.i;
+}
+function paintAll(fromCache) {
+  $("status").hidden = true;
+  $("skeleton").hidden = true;
+  $("chart-card").hidden = false;
+  if (!fromCache) trendUpdate();
+  applyHashDay();
+  paintSummary(); paintVerdict(); paintShot(); paintChart(); paintFactors(); paintNights(); fogMapShow();
+}
+
 async function load() {
   STALE_AT = null;
   const btn = $("reload");
@@ -1816,21 +1953,28 @@ async function load() {
   $("status").textContent = "Consultando los modelos…";
   try {
     const placeId = PLACE.id;
+    if (!ROWS.length) {
+      const c = peekCache();
+      if (c) {
+        try {
+          computeForecast(c.main, c.ens);
+          paintAll(true);
+          $("stamp").textContent = "copia guardada de " + fmtT(c.t) + " h · actualizando…";
+        } catch (e) { ROWS = []; SERIES = []; WINDOWS = []; }
+      }
+    }
     const [main, ens] = await Promise.all([fetchMain(), fetchEnsemble()]);
     if (placeId !== PLACE.id) return;          // el usuario cambió de lugar mientras se descargaba
     computeForecast(main, ens);
+    paintAll(false);
 
-    $("status").hidden = true;
-    $("chart-card").hidden = false;
-    trendUpdate();
-    paintVerdict(); paintShot(); paintChart(); paintFactors(); paintNights(); fogMapShow();
-
-    const fmtT = ms => new Intl.DateTimeFormat("es-ES", { timeZone: TZ, hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }).format(new Date(ms));
     $("stamp").textContent = STALE_AT
       ? SERIES.length + " modelos · copia guardada de " + fmtT(STALE_AT) + " h (Open-Meteo limita las peticiones)"
       : SERIES.length + " modelos · actualizado " + fmtT(Date.now()) + " h";
   } catch (e) {
+    $("skeleton").hidden = true;
     $("status").className = "msg err";
+    $("status").hidden = false;
     $("status").textContent = "No se pudo cargar la predicción: " + (e && e.message ? e.message : e) + ". Comprueba la conexión y vuelve a intentarlo.";
   } finally {
     btn.disabled = false;
@@ -1912,7 +2056,8 @@ function setPlace(id) {
   if (!PLACES[id] || id === PLACE.id) return;
   try { localStorage.setItem(LS_PLACE, id); } catch (e) {}
   applyPlace(id);
-  ROWS = []; SERIES = []; WINDOWS = [];
+  ROWS = []; SERIES = []; WINDOWS = []; SELDAY = null; SPOT_PICKED = null; SPOT_SEL = 0;
+  writeHash();
   paintPlaceChrome();
   load();
 }
@@ -1922,6 +2067,8 @@ $("place-seg").addEventListener("click", ev => {
 });
 loadBacktest();
 loadSpots().then(() => {
+  applyHash(true);
+  applyHashSpot();
   paintPlaceChrome();
   load();
   loadAemet();
