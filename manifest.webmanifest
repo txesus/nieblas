@@ -1,0 +1,16 @@
+{
+  "name": "Niebla en Toledo",
+  "short_name": "Niebla",
+  "description": "Previsión horaria de niebla y ventanas de foto en Toledo y las Barrancas de Burujón.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e151b",
+  "theme_color": "#2b6b8c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
