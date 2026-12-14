@@ -13,7 +13,8 @@ const CAM_IMG = "https://embed.skylinewebcams.com/img/" + CAM_ID + ".jpg";
 const CORE = ["temperature_2m","relative_humidity_2m","dew_point_2m","precipitation","weather_code","cloud_cover","cloud_cover_low","cloud_cover_mid","cloud_cover_high","wind_speed_10m","wind_gusts_10m","pressure_msl"];
 /* Las dos últimas variables son las que deciden la foto: la capa límite da el techo del banco
    y la temperatura a 925 hPa, comparada con la de superficie, la fuerza de la inversión. */
-const EXTRA_TRY = [["visibility","boundary_layer_height","temperature_925hPa"], ["visibility","boundary_layer_height"], ["visibility"], []];
+const EXTRA_PROFILE = ["temperature_950hPa","temperature_925hPa","temperature_900hPa","geopotential_height_950hPa","geopotential_height_925hPa","geopotential_height_900hPa"];
+const EXTRA_TRY = [["visibility","boundary_layer_height"].concat(EXTRA_PROFILE), ["visibility","boundary_layer_height","temperature_925hPa"], ["visibility","boundary_layer_height"], ["visibility"], []];
 /* Los dos últimos no publican visibilidad para este punto: entran al conjunto con el
    índice físico solo, que se calcula con variables que sí dan (T, Td, HR, viento, nubes). */
 const ENS = [
@@ -50,6 +51,11 @@ const CONFIG = {
     wModel: 0.55, wPhys: 0.45,             // peso de la señal del modelo y del índice físico
     sureVis: 0.80, sureFloor: 0.75,        // el modelo ya ve menos de ~300 m (visSig ≥ 0,80): suelo del 75 %
     codeFloor: 0.70,                       // solo hay código de niebla, sin visibilidad
+    /* Techo del banco por el perfil de temperatura (950/925/900 hPa): el techo se coloca en el centro (frac) del
+       tramo con la inversión más intensa, siempre que supere minGrad (K/100 m) y minDelta (K).
+       topSource: qué estimación alimenta la puntuación de foto: "blh" (capa límite), "inv" (perfil) o "mean". */
+    invTop: { minGrad: 0.5, minDelta: 1.0, frac: 0.5 },
+    topSource: "blh",
     valley: { physMin: 0.70, modelMax: 0.35, physFull: 0.95, floorLo: 0.30, slope: 0.35 },   // corrección de valle: suelo del 30 al 65 %
     photoFog: [0.18, 0.80],                // la niebla puntúa 0 en el 18 % y satura en el 80 %
     weights: { dep: 0.30, rh: 0.18, wind: 0.18, cloud: 0.13, cool: 0.11, pres: 0.06, wet: 0.02, blh: 0.02 }
@@ -323,7 +329,9 @@ function buildSeries(h, sfx) {
         ws_ = col("wind_speed_10m"), gu_ = col("wind_gusts_10m"), cl_ = col("cloud_cover_low"),
         ct_ = col("cloud_cover"), pr_ = col("precipitation"), ps_ = col("pressure_msl"),
         vi_ = col("visibility"), bl_ = col("boundary_layer_height"), wc_ = col("weather_code"),
-        cm_ = col("cloud_cover_mid"), ch_ = col("cloud_cover_high"), t9_ = col("temperature_925hPa");
+        cm_ = col("cloud_cover_mid"), ch_ = col("cloud_cover_high"), t9_ = col("temperature_925hPa"),
+        t95_ = col("temperature_950hPa"), t90_ = col("temperature_900hPa"),
+        g95_ = col("geopotential_height_950hPa"), g92_ = col("geopotential_height_925hPa"), g90_ = col("geopotential_height_900hPa");
   const at = (a, i) => (a ? a[i] : null);
   const rows = [];
 
@@ -389,6 +397,7 @@ function buildSeries(h, sfx) {
 
     rows.push({ i, t, T, Td, dep, rh, ws, gu, cloudPrev, pr, wet, ps, vis, blh, code, cool, f,
                 cMid: at(cm_, i), cHigh: at(ch_, i), t925: at(t9_, i),
+                t950: at(t95_, i), t900: at(t90_, i), gz950: at(g95_, i), gz925: at(g92_, i), gz900: at(g90_, i),
                 phys, model, visSig, p: Math.round(clamp(p) * 100) });
   }
   return rows;
@@ -397,6 +406,7 @@ function buildSeries(h, sfx) {
 /* ---------- calidad fotográfica ----------
    Cuatro factores multiplicativos: niebla, luz, cielo limpio por encima y techo del banco.
    Multiplicativos a propósito: si falla uno solo, no hay foto, por muy buena que esté la niebla. */
+let GRID_ELEV = null;                 // cota de la celda del modelo, de donde sale la temperatura a 2 m
 let ELEV = 467;                       // cota del modelo; la API la devuelve y es casi la del cauce
 
 function lightScore(alt, moonBoost) {
@@ -424,7 +434,32 @@ function skyScore(r) {
 function fogTopOf(r) {
   const inv = (r.t925 != null && r.T != null) ? r.t925 - r.T : null;
   const top = r.blh == null ? null : ELEV + r.blh;
-  return { inv, top };
+  return { inv, top, topInv: inversionTop(r) };
+}
+/* Techo del banco a partir del perfil de temperatura: puntos (cota, T) en superficie y en 950/925/900 hPa;
+   la niebla de radiación acaba donde la inversión es más brusca, así que se toma el centro del tramo con
+   mayor gradiente positivo. Con solo cuatro niveles (~200 m entre ellos) es una estimación gruesa. */
+function inversionTop(r) {
+  if (r.T == null) return null;
+  const z0 = (GRID_ELEV != null ? GRID_ELEV : ELEV) + 2;
+  const pts = [[z0, r.T]];
+  for (const [z, t] of [[r.gz950, r.t950], [r.gz925, r.t925], [r.gz900, r.t900]])
+    if (z != null && t != null && z > pts[pts.length - 1][0] + 20) pts.push([z, t]);
+  if (pts.length < 2) return null;
+  const C = CONFIG.model.invTop;
+  let best = null;
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const dz = pts[k + 1][0] - pts[k][0], dT = pts[k + 1][1] - pts[k][1], g = dT / dz * 100;
+    if (dT >= C.minDelta && g >= C.minGrad && (!best || g > best.g)) best = { g, z: pts[k][0] + C.frac * dz };
+  }
+  return best ? best.z : null;
+}
+/* Qué estimación del techo se usa: la de la capa límite, la del perfil, o su media. */
+function pickTop(topBlh, topInv) {
+  const src = CONFIG.model.topSource;
+  if (src === "inv") return topInv != null ? topInv : topBlh;
+  if (src === "mean") return topBlh != null && topInv != null ? (topBlh + topInv) / 2 : (topBlh != null ? topBlh : topInv);
+  return topBlh;
 }
 function seaScore(top, inv) {
   if (top == null && inv == null) return 0.5;
@@ -443,6 +478,11 @@ function seaScore(top, inv) {
 const hasInv = r => r.inv == null || r.inv >= 0.3;
 const topTxt = r => !hasInv(r) ? "sin inversión" : r.top == null ? "n/d" : Math.round(r.top) + " m";
 
+/* Las dos estimaciones del techo, para compararlas: capa límite del modelo y perfil de temperatura (950/925/900 hPa). */
+function topCompare(r) {
+  const f = v => v == null ? "n/d" : Math.round(v) + " m";
+  return ` · capa límite ${f(r.topBlh)} · perfil de T ${f(r.topInv)}`;
+}
 function seaKind(r) {
   if (r.p < 22) return { t: "Sin banco que fotografiar", s: "El aire no condensa: no hay niebla que encuadrar." };
   if (!hasInv(r))
@@ -487,7 +527,7 @@ function enrichPhoto(rows) {
     /* La luna solo alumbra si está alta, llena y el cielo alto no la tapa. */
     r.moonBoost = clamp(ml.frac * ramp(m.alt, 2, 25) * (1 - 0.8 * ramp(r.cHigh ?? 0, 30, 85)));
     const ft = fogTopOf(r);
-    r.inv = ft.inv; r.top = ft.top;
+    r.inv = ft.inv; r.topBlh = ft.top; r.topInv = ft.topInv; r.top = pickTop(ft.top, ft.topInv);
     r.sea = seaScore(ft.top, ft.inv);
     r.light = lightScore(r.sunAlt, r.moonBoost);
     r.lightName = lightName(r.sunAlt);
@@ -606,6 +646,18 @@ function spreadAt(i) {
 }
 
 
+/* Luz de un mirador en un día: el sol en la salida y en la puesta frente al rumbo de la toma
+   («sol a la espalda», «luz lateral» o «contraluz»), con la hora y el azimut reales de ese día. */
+function spotLightBands(spot, dayIso) {
+  const sd = sunDay(dayIso), out = {};
+  for (const [k, ms] of [["amanecer", sd.sun.orto], ["ocaso", sd.sun.ocaso]]) {
+    if (ms == null) continue;
+    const az = sunPos(ms).az, gap = angleGap(az, spot.bearing);
+    out[k] = { ms, az, gap, dir: lightDir(gap) };
+  }
+  return out;
+}
+
 /* ---------- pipeline completo (lo usan el navegador y la Action) ---------- */
 /* Los miradores de data/miradores.json sustituyen a las listas de respaldo de este fichero.
    high: por encima (o casi) del punto de referencia del lugar; así la cota decide, no una marca a mano. */
@@ -623,6 +675,7 @@ function applySpotsDoc(doc) {
 function computeForecast(main, ens) {
   /* El techo del banco se mide desde el fondo del valle. En Toledo la cota del modelo (467 m) ya es la
      del cauce; en Burujón el punto de malla cae en la meseta (531 m) y inflaría el techo ~95 m. */
+  GRID_ELEV = typeof main.elevation === "number" ? main.elevation : null;
   if (PLACE.elevRef != null) ELEV = PLACE.elevRef;
   else if (typeof main.elevation === "number") ELEV = main.elevation;
   ROWS = buildSeries(main.hourly, "");
@@ -661,6 +714,7 @@ function forecastSnapshot(hours) {
   return {
     place: PLACE.id, start: ROWS[START] ? ROWS[START].t : null, elev: ELEV, cfg: configHash(),
     p, photo: col(r => r.photo), vis: col(r => rnd(r.vis)), blh: col(r => rnd(r.blh)), top: col(r => rnd(r.top)),
+    topBlh: col(r => rnd(r.topBlh)), topInv: col(r => rnd(r.topInv)),
     inv: col(r => (r.inv == null ? null : Math.round(r.inv * 10) / 10)),
     windows: WINDOWS.map(w => ({
       d: w.d, fog: { p: w.fogPeak.p, t: w.fogPeak.t }, photo: { v: w.shotPeak.photo, p: w.shotPeak.p, t: w.shotPeak.t },

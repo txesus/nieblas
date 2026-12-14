@@ -752,8 +752,9 @@ function paintShot() {
     ["Niebla", r.p + " %", levelOf(r.p).label.toLowerCase()],
     ["Luz", r.lightName, `sol a ${num(r.sunAlt)}°`],
     ["Techo del banco", topTxt(r),
-      !hasInv(r) ? "la capa límite no es un techo" : r.top == null ? "sin capa límite"
-        : r.top < CASCO ? `${CASCO - Math.round(r.top)} m por debajo del ${PLACE.lmName}` : `${Math.round(r.top) - CASCO} m por encima del ${PLACE.lmName}`],
+      (!hasInv(r) ? "la capa límite no es un techo" : r.top == null ? "sin capa límite"
+        : r.top < CASCO ? `${CASCO - Math.round(r.top)} m por debajo del ${PLACE.lmName}` : `${Math.round(r.top) - CASCO} m por encima del ${PLACE.lmName}`)
+      + (hasInv(r) ? topCompare(r) : "")],
     ["Inversión", r.inv == null ? "n/d" : num(r.inv) + " °C", "925 hPa menos superficie"],
     ["Cielo por encima", Math.round(0.65 * (r.cMid ?? 0) + 0.35 * (r.cHigh ?? 0)) + " % tapado", `media ${Math.round(r.cMid ?? 0)} % · alta ${Math.round(r.cHigh ?? 0)} %`],
     ["Luna", Math.round(r.moonFrac * 100) + " %", moonName(r.moonPhase) + (r.moonAlt > 2 ? `, a ${num(r.moonAlt, 0)}°` : ", bajo el horizonte")]
@@ -766,6 +767,7 @@ function paintShot() {
     + `<span class="swhy">${esc(sp.spot.note.charAt(0).toUpperCase() + sp.spot.note.slice(1))}. ${esc(sp.dir.why.charAt(0).toUpperCase() + sp.dir.why.slice(1))}.`
     + (sp.second ? ` <b>Alternativa:</b> ${esc(sp.second.spot.name)} (${sp.second.spot.alt} m), ${esc(sp.second.dir.t)}.` : "")
     + `</span>`
+    + `<span class="swhy"><b>Luz ese día:</b> ${esc(bandsText(sp.spot, dayOf(r.t)))}.</span>`
     + `<span class="swhy"><b>Niebla útil:</b> ${esc(fogUsefulText(best))}. <b>${esc(departText(best))}.</b></span>`
     + `<span class="sgeo"><a href="${mapsLink(sp.spot)}" target="_blank" rel="noopener">Cómo llegar: Google Maps ↗</a> · <a href="${wazeLink(sp.spot)}" target="_blank" rel="noopener">Waze ↗</a></span>`;
 
@@ -819,7 +821,7 @@ function selectDay(nd) {
   writeHash();
   const w = SELDAY && WINDOWS.find(x => x.nd === SELDAY);
   if (w) SEL = w.shotPeak.i;
-  paintShot(); paintNights(); paintChart(); paintFactors();
+  paintShot(); paintNights(); paintChart(); paintFactors(); paintSpotCard();
   try { paintFogMap(); } catch (e) {}
   if (w) $("shot").scrollIntoView({ block: "start", behavior: "smooth" });
 }
@@ -1155,6 +1157,13 @@ function paintField(w) {
     `<li class="${k}">${k === "warn" ? "⚠ " : ""}${/<a /.test(t) ? t.replace(/^([^<]*)/, m => esc(m)) : esc(t)}</li>`).join("") + "</ul>";
 }
 
+/* Luz de un mirador en un día concreto: amanecer y ocaso frente al rumbo de la toma. */
+function bandsText(spot, dayIso) {
+  const b = spotLightBands(spot, dayIso);
+  return ["amanecer", "ocaso"].filter(k => b[k]).map(k =>
+    `${k} (${clock(b[k].ms)}, sol al ${compass(b[k].az)}): ${b[k].dir.t}`).join(" · ") || "sin datos del sol";
+}
+
 /* ---------- fichas de mirador ---------- */
 let SPOT_SEL = 0;
 const SPOT_FIELDS = [
@@ -1171,6 +1180,7 @@ function paintSpotCard() {
   const s = list[SPOT_SEL];
   if (!s) { $("spot-sheet").innerHTML = ""; return; }
   const pend = new Set(s.verificar || []);
+  const lightDay = SELDAY ? SELDAY : (ROWS[START] ? dayOf(ROWS[START].t) : null);
   const cells = SPOT_FIELDS.map(([k, label, fmt]) => {
     const v = s[k], missing = v == null || v === "";
     const note = missing ? "pendiente de verificar" : pend.has(k) ? "sin verificar sobre el terreno" : "";
@@ -1178,6 +1188,7 @@ function paintSpotCard() {
   }).join("");
   $("spot-sheet").innerHTML = `<p style="margin:0 0 10px;color:var(--muted)">${esc(s.note.charAt(0).toUpperCase() + s.note.slice(1))}.</p>`
     + `<div class="shot-grid">${cells}</div>`
+    + (lightDay ? `<p style="margin:10px 0 0;font-size:.88rem"><b>Luz el ${esc(labelDay(lightDay, { day: "numeric", month: "long" }))}:</b> ${esc(bandsText(s, lightDay))}.</p>` : "")
     + (s.foto ? `<img src="${esc(s.foto)}" alt="Foto de referencia desde ${esc(s.name)}" loading="lazy" style="max-width:100%;margin-top:12px;border-radius:8px">` : "")
     + `<p style="margin-top:12px">Cómo llegar: <a href="${mapsLink(s)}" target="_blank" rel="noopener">Google Maps ↗</a> · <a href="${wazeLink(s)}" target="_blank" rel="noopener">Waze ↗</a></p>`;
 }
@@ -1608,7 +1619,20 @@ function paintAccuracy() {
       <table class="acc-table"><thead><tr><th>Umbral</th><th>Aciertos</th><th title="Niebla observada que se avisó">Detectada</th><th title="Avisos que no se cumplieron">Falsa alarma</th><th title="Aciertos / fallos / falsas alarmas">TP / FN / FP</th></tr></thead><tbody>${rows}</tbody></table>
       ${svg}
     </div>
+    ${bankTopHtml()}
     <p class="muted" style="font-size:.8rem">${m.n} horas verificadas, ${m.events} con niebla (${pct(m.base_rate)}). Puntuación de Brier ${num(m.brier, 3)} (referencia climatológica ${num(m.brier_ref, 3)}; mejora ${m.bss == null ? "—" : Math.round(m.bss * 100) + " %"}). Error de calibración medio ${num(m.ece, 3)}.</p>`;
+}
+/* Techo del banco: capa límite del modelo frente al perfil de temperatura (950/925/900 hPa). */
+function bankTopHtml() {
+  const bt = CALIB && CALIB.bank_top;
+  if (!bt || !bt.estimators) return "";
+  const names = { blh: "Capa límite", inv: "Perfil de T (950/925/900 hPa)", mean: "Media de ambos" };
+  const rows = Object.entries(bt.estimators).filter(([, e]) => e.n).map(([k, e]) =>
+    `<tr><th scope="row">${esc(names[k] || k)}${bt.best === k ? " ★" : ""}</th><td>${e.n}</td><td>${pct(e.accuracy)}</td><td>${pct(e.pod)}</td><td>${pct(e.far)}</td></tr>`).join("");
+  if (!rows) return "";
+  return `<h3 style="margin:14px 0 4px;font-size:.95rem">Techo del banco: ¿qué estimación acierta más?</h3>
+    <table class="acc-table"><thead><tr><th>Estimación</th><th>Horas</th><th>Aciertos</th><th>Detectada</th><th>Falsa alarma</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted" style="font-size:.78rem">Indicador indirecto: con niebla probable (≥ ${bt.min_p} %), si la estimación pone el techo por encima de la estación de AEMET (${Math.round(bt.station_alt)} m), ¿hubo niebla allí? ★ = mejor hasta ahora. La puntuación de foto sigue usando la capa límite hasta que haya datos suficientes.</p>`;
 }
 async function loadBacktest() {
   try { CALIB = await dataJson("backtest.json"); } catch (e) { CALIB = null; }
@@ -1942,6 +1966,7 @@ function paintAll(fromCache) {
   if (!fromCache) trendUpdate();
   applyHashDay();
   paintSummary(); paintVerdict(); paintShot(); paintChart(); paintFactors(); paintNights(); fogMapShow();
+  paintSpotCard();
 }
 
 async function load() {

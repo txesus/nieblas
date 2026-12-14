@@ -12,6 +12,11 @@ Verdad de referencia: niebla = visibilidad < 1 km en la estación de AEMET de To
 objetivo se usa la previsión más reciente que se hizo con al menos --lead-min horas de antelación,
 de modo que se evalúa lo que el visitante veía el día antes y no un ajuste a posteriori.
 
+Techo del banco (P5): se compara la estimación por capa límite del modelo con la del perfil de temperatura
+(950/925/900 hPa). Como no hay observaciones del techo, se usa un indicador indirecto: si en las horas de
+niebla probable (p ≥ 50 %) la estimación sitúa el banco por encima de la cota de la estación de AEMET
+(513 m en Toledo), ¿se observó niebla en la estación?
+
 Salida: aciertos con umbrales 30/50/70 %, puntuación de Brier (y su skill frente a la climatología),
 curva de calibración y un veredicto `calibration.ok` que la web usa para decidir si habla de
 «probabilidad» o de «índice». Solo biblioteca estándar.
@@ -118,7 +123,9 @@ def collect(data_dir, place, lead_min, t_from, t_to):
         if not ps:
             continue
         ps["mean"] = sum(ps.values()) / len(ps)
-        samples[tgt] = {"p": ps, "lead": lead, "photo": pl["photo"][k] if k < len(pl["photo"]) else None}
+        at_k = lambda key: (pl[key][k] if key in pl and k < len(pl[key]) else None)
+        blh = at_k("topBlh") if "topBlh" in pl else at_k("top")        # las previsiones antiguas solo traían `top` (capa límite)
+        samples[tgt] = {"p": ps, "lead": lead, "photo": at_k("photo"), "top": {"blh": blh, "inv": at_k("topInv")}}
     return samples, sorted(c for c in cfgs if c)
 
 
@@ -171,6 +178,33 @@ def evaluate(samples, truth, series_names):
     return out
 
 
+def bank_top(samples, truth, station_alt, min_p=50):
+    """¿Qué estimación del techo predice mejor que la niebla llegue a la estación de AEMET?"""
+    out = {}
+    for name in ("blh", "inv", "mean"):
+        pairs = []
+        for h, s in samples.items():
+            if h not in truth or h.astimezone(MADRID).hour not in DAWN or s["p"].get("best_match", 0) < min_p:
+                continue
+            blh, inv = s["top"]["blh"], s["top"]["inv"]
+            top = (blh + inv) / 2 if name == "mean" and blh is not None and inv is not None else \
+                  blh if name == "blh" else inv if name == "inv" else None
+            if top is not None:
+                pairs.append((top >= station_alt, truth[h]))
+        n = len(pairs)
+        if not n:
+            out[name] = {"n": 0}
+            continue
+        tp = sum(1 for a, o in pairs if a and o); fp = sum(1 for a, o in pairs if a and not o)
+        fn = sum(1 for a, o in pairs if not a and o); tn = n - tp - fp - fn
+        out[name] = {"n": n, "tp": tp, "fp": fp, "fn": fn, "tn": tn, "accuracy": round((tp + tn) / n, 4),
+                     "pod": round(tp / (tp + fn), 4) if tp + fn else None,
+                     "far": round(fp / (tp + fp), 4) if tp + fp else None}
+    ok = {k: v for k, v in out.items() if v.get("n", 0) >= MIN_SAMPLES // 3}
+    best = max(ok, key=lambda k: ok[k]["accuracy"]) if ok else None
+    return {"station_alt": station_alt, "min_p": min_p, "estimators": out, "best": best}
+
+
 def verdict(m):
     """¿Se puede llamar «probabilidad» a lo que sale del modelo principal?"""
     reasons = []
@@ -197,6 +231,12 @@ def report(res):
               f"Brier={m['brier']:.3f} (ref {m['brier_ref']:.3f}, skill {m['bss']}) ECE={m['ece']:.3f}")
         for T, t in m["thresholds"].items():
             print(f"     ≥{T} %: aciertos {t['accuracy']*100:.0f} %  POD {t['pod']}  FAR {t['far']}  CSI {t['csi']}")
+    bt = res.get("bank_top", {})
+    for name, e in bt.get("estimators", {}).items():
+        if e.get("n"):
+            print(f"  Techo «{name}» (≥{bt['station_alt']:g} m ⇒ niebla en la estación, p ≥ {bt['min_p']} %): n={e['n']} aciertos {e['accuracy']*100:.0f} %  POD {e['pod']}  FAR {e['far']}")
+    if bt.get("best"):
+        print(f"  Mejor estimador del techo hasta ahora: {bt['best']}")
     c = res["calibration"]
     print("  Calibración: " + ("OK, se puede hablar de probabilidad" if c["ok"] else "NO calibrado → «índice de niebla»: " + "; ".join(c["reasons"])))
 
@@ -208,13 +248,17 @@ def main():
     ap.add_argument("--lead-min", type=float, default=12)
     ap.add_argument("--place", default="toledo")
     ap.add_argument("--out")
+    ap.add_argument("--station-alt", type=float, help="cota (m) de la estación de AEMET; por defecto la del histórico o 513")
     ap.add_argument("--now", help="instante de referencia ISO (solo para pruebas)")
     a = ap.parse_args()
 
     now = parse_iso(a.now) if a.now else datetime.now(timezone.utc)
     t_to, t_from = hour_floor(now) + timedelta(hours=1), hour_floor(now) - timedelta(days=a.days)
     samples, cfgs = collect(a.data, a.place, a.lead_min, t_from, t_to)
-    atruth = aemet_truth(load(Path(a.data) / "history/aemet.json", []))
+    ahist = load(Path(a.data) / "history/aemet.json", [])
+    atruth = aemet_truth(ahist)
+    alts = [o["alt"] for o in ahist if o.get("alt") is not None]
+    station_alt = a.station_alt if a.station_alt else (alts[-1] if alts else 513.0)
     mtruth = metar_truth(load(Path(a.data) / "history/metar.json", []))
     names = sorted({k for s in samples.values() for k in s["p"]})
 
@@ -226,6 +270,7 @@ def main():
         "series": evaluate(samples, atruth, names),
         "metar_regional": {n: evaluate(samples, mtruth, [n])[n] for n in ("best_match", "mean") if n in names},
     }
+    res["bank_top"] = bank_top(samples, atruth, station_alt)
     main_m = res["series"].get("best_match", {}).get("madrugada", {"n": 0})
     res["calibration"] = verdict(main_m)
     report(res)

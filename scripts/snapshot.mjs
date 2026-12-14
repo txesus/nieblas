@@ -138,7 +138,7 @@ async function stepAemet(status) {
 
   const keep = Date.now() - HISTORY_DAYS * 86400000, byKey = new Map();
   for (const o of read("history/aemet.json", [])) byKey.set(o.st + "|" + o.fint, o);
-  for (const o of rows) byKey.set(station + "|" + o.fint, { st: station, fint: o.fint, vis: o.vis ?? null, ta: o.ta ?? null, tpr: o.tpr ?? null, hr: o.hr ?? null, vv: o.vv ?? null, pres: o.pres ?? null });
+  for (const o of rows) byKey.set(station + "|" + o.fint, { st: station, fint: o.fint, alt: o.alt ?? null, vis: o.vis ?? null, ta: o.ta ?? null, tpr: o.tpr ?? null, hr: o.hr ?? null, vv: o.vv ?? null, pres: o.pres ?? null });
   write("history/aemet.json", [...byKey.values()].filter(o => Date.parse(o.fint) >= keep).sort((a, b) => (a.fint < b.fint ? -1 : 1)));
   status.aemet = `ok (estación ${station}, ${rows.length} observaciones)`;
 }
