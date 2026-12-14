@@ -568,6 +568,9 @@ const LEVELS = [
   { min: 18, label: "Riesgo bajo",               risk: "var(--r1)", detail: "Como mucho, jirones sueltos al amanecer." },
   { min: -1, label: "Sin niebla previsible",     risk: "var(--r0)", detail: "Aire demasiado seco, removido o templado para condensar." }
 ];
+/* Parámetros que el usuario puede querer ajustar. fogUseful: probabilidad a partir de la cual hay
+   niebla «útil» para fotografiar (nivel «Bruma o niebla local»); setupMin: margen para montar el equipo. */
+const CONFIG = { fogUseful: 35, setupMin: 30 };
 const levelOf = p => LEVELS.find(l => p >= l.min);
 
 const WCODE = { 0:"despejado", 1:"poco nuboso", 2:"nuboso", 3:"cubierto", 45:"niebla", 48:"niebla engelante",
@@ -1069,10 +1072,39 @@ function nightWindows() {
       while (i1 < win.length - 1 && win[i1 + 1].sunAlt < -6 && win[i1 + 1].photo >= nf) i1++;
       nightShot = { peak: np, from: win[i0], to: win[i1], spot: pickSpot(np) };
     }
-    out.push({ d, nd, fogPeak, shotPeak, nightShot, from: win[a], to: win[b], sp: spreadAt(fogPeak.i), spot: pickSpot(shotPeak) });
+    out.push({ d, nd, fogPeak, shotPeak, nightShot, from: win[a], to: win[b], fog: usefulFog(win, fogPeak), sp: spreadAt(fogPeak.i), spot: pickSpot(shotPeak) });
   }
   return out.slice(0, 7);
 }
+/* Niebla útil de la madrugada: el tramo contiguo alrededor del máximo con probabilidad >= umbral.
+   from = primera hora con niebla; clear = primera hora ya por debajo (disipación), o null si no
+   se disipa dentro de la ventana de la noche (hasta las 12 h). */
+function usefulFog(win, peak) {
+  if (peak.p < CONFIG.fogUseful) return null;
+  let a = win.indexOf(peak), b = a;
+  while (a > 0 && win[a - 1].p >= CONFIG.fogUseful) a--;
+  while (b < win.length - 1 && win[b + 1].p >= CONFIG.fogUseful) b++;
+  return { from: win[a], last: win[b], clear: win[b + 1] || null };
+}
+/* Hora de salida: montado setupMin antes del inicio de la ventana y, restando el trayecto
+   (coche + a pie) del mirador. Si el trayecto no está medido, solo se da la hora de estar montado. */
+function departOf(w) {
+  const sp = w.spot.spot, setup = w.from.ms - CONFIG.setupMin * 60000;
+  const known = sp.minutosCoche != null || sp.minutosAPie != null;
+  const travel = (sp.minutosCoche || 0) + (sp.minutosAPie || 0);
+  return { setup, leave: known ? setup - travel * 60000 : null, travel, known };
+}
+function fogUsefulText(w) {
+  const f = w.fog;
+  if (!f) return `sin niebla útil (máx. ${w.fogPeak.p} %, por debajo del ${CONFIG.fogUseful} %)`;
+  return `niebla desde las ${hhmm(f.from.t)}, ` + (f.clear ? `se disipa hacia las ${hhmm(f.clear.t)}` : "sin disiparse antes de las 13:00");
+}
+function departText(w) {
+  const d = departOf(w);
+  return d.known ? `Sal a las ${clock(d.leave)} para estar montado a las ${clock(d.setup)}`
+                 : `Estar montado a las ${clock(d.setup)} (suma el trayecto: tiempos pendientes de medir)`;
+}
+const wazeLink = sp => `https://waze.com/ul?ll=${sp.lat},${sp.lon}&navigate=yes`;
 function windowText(w) {
   const endH = (hourOf(w.to.t) + 1) % 24;
   return hhmm(w.from.t) + "–" + String(endH).padStart(2, "0") + ":00";
@@ -1165,7 +1197,8 @@ function paintShot() {
     + `<span class="swhy">${esc(sp.spot.note.charAt(0).toUpperCase() + sp.spot.note.slice(1))}. ${esc(sp.dir.why.charAt(0).toUpperCase() + sp.dir.why.slice(1))}.`
     + (sp.second ? ` <b>Alternativa:</b> ${esc(sp.second.spot.name)} (${sp.second.spot.alt} m), ${esc(sp.second.dir.t)}.` : "")
     + `</span>`
-    + `<a href="https://www.google.com/maps/search/?api=1&query=${sp.spot.lat},${sp.spot.lon}" target="_blank" rel="noopener">Abrir en el mapa ↗</a>`;
+    + `<span class="swhy"><b>Niebla útil:</b> ${esc(fogUsefulText(best))}. <b>${esc(departText(best))}.</b></span>`
+    + `<span class="sgeo"><a href="${mapsLink(sp.spot)}" target="_blank" rel="noopener">Cómo llegar: Google Maps ↗</a> · <a href="${wazeLink(sp.spot)}" target="_blank" rel="noopener">Waze ↗</a></span>`;
 
   const mt = (k, pre) => sd.moon[k] == null ? "" : ` · ${pre} ${clock(sd.moon[k])}`;
   $("s-sun").textContent = `Ese día: orto ${sd.sun.orto ? clock(sd.sun.orto) : "—"}`
@@ -1199,7 +1232,7 @@ function paintSpotCard() {
   $("spot-sheet").innerHTML = `<p style="margin:0 0 10px;color:var(--muted)">${esc(s.note.charAt(0).toUpperCase() + s.note.slice(1))}.</p>`
     + `<div class="shot-grid">${cells}</div>`
     + (s.foto ? `<img src="${esc(s.foto)}" alt="Foto de referencia desde ${esc(s.name)}" loading="lazy" style="max-width:100%;margin-top:12px;border-radius:8px">` : "")
-    + `<p style="margin-top:12px"><a href="${mapsLink(s)}" target="_blank" rel="noopener">Cómo llegar ↗</a></p>`;
+    + `<p style="margin-top:12px">Cómo llegar: <a href="${mapsLink(s)}" target="_blank" rel="noopener">Google Maps ↗</a> · <a href="${wazeLink(s)}" target="_blank" rel="noopener">Waze ↗</a></p>`;
 }
 const mapsLink = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
 $("spot-seg").addEventListener("click", ev => {
@@ -1502,6 +1535,7 @@ function paintNights() {
         <span class="sp">${esc(windowText(w))} · ${shotPeak.photo} de foto</span>
         <span class="sw">${esc(shotPeak.lightName)} · luna ${Math.round(shotPeak.moonFrac * 100)} % · techo ${esc(topTxt(shotPeak))}</span>
         <span class="sx">${esc(spot.spot.name)} — ${esc(spot.dir.t)}</span>
+        <span class="sw">${esc(fogUsefulText(w))} · ${esc(departText(w))}</span>
       </span>
       ${w.nightShot ? `<span class="shotline night-shot">
         <span class="sp">🌙 Noche: ${esc(nightWindowText(w.nightShot))} · ${w.nightShot.peak.photo} de foto</span>
