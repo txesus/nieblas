@@ -1319,6 +1319,33 @@ function paintShot() {
     + mt("sale", "luna sale a las") + mt("pone", "se pone a las");
 }
 
+/* ---------- tendencia entre consultas ----------
+   Guarda en este navegador una instantánea de cada madrugada (foto y niebla máximas) en cada carga y
+   compara con la última anterior que tenga al menos TREND_GAP de antigüedad: «55 → 72». */
+const LS_TREND = "niebla-toledo:tendencia:", TREND_GAP = 30 * 60e3, TREND_KEEP = 12;
+let TREND = null;
+function trendUpdate() {
+  const key = LS_TREND + PLACE.id;
+  let hist = [];
+  try { hist = JSON.parse(lsGet(key) || "[]"); if (!Array.isArray(hist)) hist = []; } catch (e) { hist = []; }
+  const now = Date.now(), nights = {};
+  for (const w of WINDOWS) nights[w.d] = { photo: w.shotPeak.photo, fog: w.fogPeak.p };
+  const base = hist.filter(h => now - h.t >= TREND_GAP).pop() || null;
+  /* Dentro de los 10 min de la anterior es la misma previsión (caché de 20 min): se sustituye, no se acumula. */
+  if (hist.length && now - hist[hist.length - 1].t < 10 * 60e3) hist.pop();
+  hist.push({ t: now, nights });
+  lsSet(key, JSON.stringify(hist.slice(-TREND_KEEP)));
+  TREND = base ? { t: base.t, nights: base.nights } : null;
+}
+function trendText(w) {
+  const b = TREND && TREND.nights[w.d];
+  if (!b) return "";
+  const ago = Math.round((Date.now() - TREND.t) / 3600e3);
+  const when = ago < 1 ? "hace menos de 1 h" : ago < 48 ? `hace ${ago} h` : `hace ${Math.round(ago / 24)} d`;
+  const one = (label, a, c) => c === a ? `${label} ${c} (igual)` : `${label} ${a} → ${c} ${c > a ? "▲" : "▼"}`;
+  return `${one("foto", b.photo, w.shotPeak.photo)} · ${one("niebla", b.fog, w.fogPeak.p)} · vs. consulta de ${when}`;
+}
+
 /* ---------- alineaciones del sol y la luna con los monumentos ----------
    Para cada día se muestrea la trayectoria de cada astro cada 4 min; para cada par mirador–monumento
    se busca el cruce de la altura aparente del monumento y se compara el azimut con el de la visual. */
@@ -1919,6 +1946,7 @@ function paintNights() {
         <span class="sw">${esc(shotPeak.lightName)} · luna ${Math.round(shotPeak.moonFrac * 100)} % · techo ${esc(topTxt(shotPeak))}</span>
         <span class="sx">${esc(spot.spot.name)} — ${esc(spot.dir.t)}</span>
         <span class="sw">${esc(fogUsefulText(w))} · ${esc(departText(w))}</span>
+        ${trendText(w) ? `<span class="sw">Tendencia: ${esc(trendText(w))}</span>` : ""}
       </span>
       ${w.nightShot ? `<span class="shotline night-shot">
         <span class="sp">🌙 Noche: ${esc(nightWindowText(w.nightShot))} · ${w.nightShot.peak.photo} de foto</span>
@@ -2304,6 +2332,7 @@ async function load() {
     $("status").hidden = true;
     $("chart-card").hidden = false;
     WINDOWS = nightWindows();
+    trendUpdate();
     paintVerdict(); paintShot(); paintChart(); paintFactors(); paintNights(); fogMapShow();
 
     const fmtT = ms => new Intl.DateTimeFormat("es-ES", { timeZone: TZ, hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }).format(new Date(ms));
