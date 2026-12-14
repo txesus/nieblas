@@ -623,7 +623,7 @@ function fogUsefulText(w) {
 function departText(w) {
   const d = departOf(w);
   return d.known ? `Sal a las ${clock(d.leave)} para estar montado a las ${clock(d.setup)}`
-                 : `Estar montado a las ${clock(d.setup)} (suma el trayecto: tiempos pendientes de medir)`;
+                 : `Estar montado a las ${clock(d.setup)} (suma lo que tardes en llegar)`;
 }
 const wazeLink = sp => `https://waze.com/ul?ll=${sp.lat},${sp.lon}&navigate=yes`;
 function windowText(w) {

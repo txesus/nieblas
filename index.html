@@ -1175,9 +1175,7 @@ function bandsText(spot, dayIso) {
 let SPOT_SEL = 0;
 const SPOT_FIELDS = [
   ["alt", "Cota", v => v + " m"], ["bearing", "Azimut de la toma", v => v + "° (" + compass(v) + ")"],
-  ["mejorLuz", "Mejor franja de luz", v => v], ["acceso", "Acceso", v => v], ["aparcamiento", "Aparcamiento", v => v],
-  ["dificultad", "Dificultad", v => v], ["focal", "Focal recomendada", v => v],
-  ["minutosCoche", "En coche", v => v + " min"], ["minutosAPie", "A pie", v => v + " min"]
+  ["mejorLuz", "Mejor franja de luz", v => v]
 ];
 const compass = d => ["N","NE","E","SE","S","SO","O","NO"][Math.round(d / 45) % 8];
 function paintSpotCard() {
