@@ -704,7 +704,11 @@ function lightDir(gap) {
 /* 8 días para que la séptima madrugada llegue completa; el gráfico se queda en 168 h. */
 const BASE = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&timezone=${encodeURIComponent(TZ)}&forecast_days=8&past_days=1`;
 
-async function getJson(url) {
+/* Caché de la última respuesta buena: si Open-Meteo corta por límite de peticiones (429) o
+   no responde, se usa la copia guardada (hasta 12 h) en lugar de dejar la página vacía. */
+const CACHE_MAX_MS = 12 * 3600e3;
+let STALE_AT = null;
+async function fetchJson(url) {
   const res = await fetch(url);
   if (!res.ok) {
     /* Un 429 es el límite de peticiones de Open-Meteo, no una respuesta rota: conviene decirlo. */
@@ -718,6 +722,22 @@ async function getJson(url) {
   if (json && json.error) throw new Error(json.reason || "respuesta no válida");
   if (!json || !json.hourly || !json.hourly.time) throw new Error("respuesta incompleta");
   return json;
+}
+async function getJson(url) {
+  const key = "fogcache:" + url;
+  try {
+    const json = await fetchJson(url);
+    try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), json })); } catch (e) {}
+    return json;
+  } catch (err) {
+    let hit = null;
+    try { hit = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) {}
+    if (hit && hit.json && Date.now() - hit.t < CACHE_MAX_MS) {
+      STALE_AT = Math.min(STALE_AT ?? hit.t, hit.t);
+      return hit.json;
+    }
+    throw err;
+  }
 }
 async function fetchMain() {
   let last = null;
@@ -1715,6 +1735,7 @@ function setOrder(o, save) {
 }
 
 async function load() {
+  STALE_AT = null;
   const btn = $("reload");
   btn.disabled = true;
   $("status").className = "msg";
@@ -1744,8 +1765,10 @@ async function load() {
     WINDOWS = nightWindows();
     paintVerdict(); paintShot(); paintChart(); paintFactors(); paintNights(); fogMapShow();
 
-    $("stamp").textContent = SERIES.length + " modelos · actualizado "
-      + new Intl.DateTimeFormat("es-ES", { timeZone: TZ, hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }).format(new Date()) + " h";
+    const fmtT = ms => new Intl.DateTimeFormat("es-ES", { timeZone: TZ, hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }).format(new Date(ms));
+    $("stamp").textContent = STALE_AT
+      ? SERIES.length + " modelos · copia guardada de " + fmtT(STALE_AT) + " h (Open-Meteo limita las peticiones)"
+      : SERIES.length + " modelos · actualizado " + fmtT(Date.now()) + " h";
   } catch (e) {
     $("status").className = "msg err";
     $("status").textContent = "No se pudo cargar la predicción: " + (e && e.message ? e.message : e) + ". Comprueba la conexión y vuelve a intentarlo.";
