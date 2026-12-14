@@ -66,10 +66,6 @@ const CONFIG = {
   tripodWind: 20, tripodGust: 30,   // km/h: viento y racha que mueven un trípode ligero
   droneWind: 25, droneGust: 35,     // km/h
   driveVis: 200,           // m: visibilidad prevista por debajo de la cual conducir es delicado
-  /* Alineaciones (F3) */
-  alignTolDeg: 1.0,        // tolerancia en azimut entre el astro y el monumento
-  moonMinFrac: 0.6,        // fracción iluminada mínima para listar alineaciones de la luna
-  alignDays: 366           // días hacia delante que se calculan
 };
 const WEIGHTS = CONFIG.model.weights;
 const levelOf = p => LEVELS.find(l => p >= l.min);

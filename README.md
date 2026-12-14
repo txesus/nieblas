@@ -8,9 +8,9 @@ GitHub Action guarda datos y avisa.
 
 | Ruta | Qué es |
 |---|---|
-| `index.html` | La web: interfaz, gráficos, mapa, bitácora, alineaciones… |
+| `index.html` | La web: interfaz, gráficos, mapa, fichas de mirador… |
 | `js/model.js` | **El modelo** (probabilidad, foto, sol y luna, ventanas). Lo cargan la web y la Action, así que no hay dos copias. Los parámetros están en `CONFIG.model`. |
-| `data/miradores.json` | Fichas de los miradores y monumentos. Lo marcado en `verificar` o a `null` está pendiente de comprobar sobre el terreno. |
+| `data/miradores.json` | Fichas de los miradores. Lo marcado en `verificar` o a `null` está pendiente de comprobar sobre el terreno. |
 | `scripts/snapshot.mjs` | Instantánea horaria: previsión, METAR y AEMET. |
 | `scripts/backtest.py` | Compara lo pronosticado con lo observado. |
 | `scripts/notify.mjs` | Avisos por Telegram. |
