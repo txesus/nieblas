@@ -262,6 +262,14 @@ svg.chart text { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .shot-body h3 { font-size: 1.02rem; color: var(--risk, var(--fg)); }
 .shot-body .when { font: 500 .88rem var(--mono); color: var(--fg); }
 .shot-body .detail { color: var(--muted); font-size: .9rem; }
+.muted { color: var(--muted); }
+.log-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; }
+.log-form label { display: flex; flex-direction: column; gap: 4px; font: 500 .7rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.log-form label.wide { grid-column: 1 / -1; }
+.log-form input, .log-form select { font: 400 .9rem var(--sans); padding: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--fg); text-transform: none; letter-spacing: 0; }
+.log-entry { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 2px; font-size: .88rem; }
+.log-entry .h { font-weight: 600; }
+.log-entry .e { color: var(--muted); font-size: .8rem; }
 .field { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .field h4 { margin: 0 0 6px; font: 600 .78rem var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .field ul { margin: 0; padding-left: 18px; font-size: .86rem; line-height: 1.5; }
@@ -349,7 +357,10 @@ details li { margin-bottom: 5px; }
         <h2>La mejor ventana para fotografiar</h2>
         <p style="color:var(--muted);font-size:.85rem;margin-top:2px">Niebla y luz tienen que coincidir: se puntúa cada hora cruzando probabilidad, altura del sol y de la luna, cielo limpio por encima y techo estimado del banco.</p>
       </div>
-      <button class="ghost" id="ics" type="button">Añadir al calendario</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="ghost" id="share" type="button">Compartir imagen</button>
+        <button class="ghost" id="ics" type="button">Añadir al calendario</button>
+      </div>
     </header>
     <div class="shot-main">
       <div class="shot-score"><b id="s-pct">–</b><span class="cap">de 100 · foto</span></div>
@@ -507,6 +518,33 @@ details li { margin-bottom: 5px; }
       </div>
     </header>
     <div class="nights" id="nights"></div>
+  </section>
+
+  <section class="card" id="log-card">
+    <header>
+      <div>
+        <h2>Bitácora</h2>
+        <p>Qué esperabas y qué hubo. Se guarda solo en este navegador; exporta el JSON para no perderla.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="ghost" id="log-export" type="button">Exportar</button>
+        <button class="ghost" id="log-import-btn" type="button">Importar</button>
+        <input type="file" id="log-import" accept="application/json,.json" hidden>
+      </div>
+    </header>
+    <form id="log-form" class="log-form">
+      <label>Fecha de la madrugada<input type="date" id="log-date" required></label>
+      <label>Mirador<select id="log-spot"></select></label>
+      <label>Qué hubo<select id="log-got">
+        <option value="nada">Sin niebla</option><option value="bruma">Bruma</option>
+        <option value="niebla">Niebla en el valle</option><option value="mar">Mar de nieblas</option><option value="dentro">Todo dentro de la niebla</option>
+      </select></label>
+      <label>Nota (1-5)<select id="log-score"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option></select></label>
+      <label class="wide">Comentario<input type="text" id="log-note" maxlength="300" placeholder="Luz, nubes, qué cambiarías…"></label>
+      <button type="submit" class="ghost">Guardar entrada</button>
+    </form>
+    <p id="log-msg" class="muted" aria-live="polite" style="margin:8px 0"></p>
+    <div id="log-list"></div>
   </section>
 
   <footer>
@@ -1237,6 +1275,118 @@ function paintShot() {
     + (sd.sun.ocaso ? ` · ocaso ${clock(sd.sun.ocaso)}` : "")
     + mt("sale", "luna sale a las") + mt("pone", "se pone a las");
 }
+
+/* ---------- bitácora ----------
+   Entradas en localStorage: { id, fecha (de la madrugada), lugar, mirador, hubo, nota, comentario,
+   esperado: { foto, niebla, ventana } | null, creada }. «esperado» se toma de la previsión cargada
+   si cubre esa fecha; así cada entrada ya trae lo pronosticado y lo observado, listo para cotejarlo. */
+const LS_LOG = "niebla-toledo:bitacora";
+const GOT = { nada: "sin niebla", bruma: "bruma", niebla: "niebla en el valle", mar: "mar de nieblas", dentro: "todo dentro de la niebla" };
+function logLoad() { try { const a = JSON.parse(lsGet(LS_LOG) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function logSave(a) { lsSet(LS_LOG, JSON.stringify(a)); }
+function logFill() {
+  const opts = Object.values(PLACES).flatMap(pl => pl.spots.map(sp => `${pl.name} · ${sp.name}`));
+  $("log-spot").innerHTML = opts.map(o => `<option>${esc(o)}</option>`).join("");
+  const cur = PLACE.spots[0] && `${PLACE.name} · ${PLACE.spots[0].name}`;
+  if (cur) $("log-spot").value = cur;
+  if (!$("log-date").value) $("log-date").value = madridNowKey().slice(0, 10);
+}
+function logPaint() {
+  const a = logLoad().sort((x, y) => (y.fecha > x.fecha ? 1 : y.fecha < x.fecha ? -1 : 0));
+  $("log-list").innerHTML = a.length ? a.map(e => `<div class="log-entry">
+      <span class="h">${esc(labelDay(e.fecha, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${esc(e.mirador)} · nota ${esc(e.nota)}/5</span>
+      <span>Hubo: ${esc(GOT[e.hubo] || e.hubo)}${e.comentario ? " — " + esc(e.comentario) : ""}</span>
+      <span class="e">${e.esperado ? `Esperado: foto ${esc(e.esperado.foto)}, niebla ${esc(e.esperado.niebla)} %, ventana ${esc(e.esperado.ventana)}` : "Sin previsión guardada para esa fecha"}
+        · <button type="button" class="ghost" data-del="${esc(e.id)}" style="padding:2px 8px">Borrar</button></span>
+    </div>`).join("") : `<p class="muted">Aún no hay entradas.</p>`;
+}
+$("log-form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const fecha = $("log-date").value;
+  const w = WINDOWS.find(x => x.nd === fecha);
+  const entry = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    fecha, mirador: $("log-spot").value, hubo: $("log-got").value, nota: Number($("log-score").value),
+    comentario: $("log-note").value.trim(),
+    esperado: w ? { foto: w.shotPeak.photo, niebla: w.fogPeak.p, ventana: windowText(w) } : null,
+    creada: new Date().toISOString()
+  };
+  logSave(logLoad().concat(entry));
+  $("log-note").value = "";
+  $("log-msg").textContent = "Entrada guardada.";
+  logPaint();
+});
+$("log-list").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-del]");
+  if (!b) return;
+  logSave(logLoad().filter(e => e.id !== b.dataset.del));
+  logPaint();
+});
+$("log-export").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ version: 1, entradas: logLoad() }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "bitacora-niebla.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("log-import-btn").addEventListener("click", () => $("log-import").click());
+$("log-import").addEventListener("change", async ev => {
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if (!f) return;
+  try {
+    const doc = JSON.parse(await f.text());
+    const inc = Array.isArray(doc) ? doc : doc.entradas;
+    if (!Array.isArray(inc)) throw new Error("formato");
+    const ok = inc.filter(e => e && typeof e.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.fecha) && typeof e.mirador === "string");
+    const have = new Set(logLoad().map(e => e.id));
+    const add = ok.filter(e => !have.has(e.id)).map(e => ({ id: e.id, fecha: e.fecha, mirador: e.mirador, hubo: String(e.hubo || ""), nota: Number(e.nota) || 0,
+      comentario: String(e.comentario || "").slice(0, 300), esperado: e.esperado && typeof e.esperado === "object" ? e.esperado : null, creada: e.creada || "" }));
+    logSave(logLoad().concat(add));
+    $("log-msg").textContent = `Importadas ${add.length} entradas nuevas (${inc.length - ok.length} descartadas por formato).`;
+    logPaint();
+  } catch (e) { $("log-msg").textContent = "No se pudo importar: el fichero no es una bitácora válida."; }
+});
+
+/* ---------- tarjeta para compartir ---------- */
+async function shareCard() {
+  if (!WINDOWS.length) return;
+  const best = WINDOWS.reduce((a, b) => (b.shotPeak.photo > a.shotPeak.photo ? b : a));
+  const r = best.shotPeak, lv = photoLevel(r.photo), kind = seaKind(r), sp = best.spot.spot;
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v.replace(/^var\((--[\w-]+)\)$/, "$1")).trim() || "#2b6b8c";
+  const W = 1080, H = 1350, c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.fillStyle = css("--bg"); g.fillRect(0, 0, W, H);
+  g.fillStyle = css("--surface"); g.fillRect(60, 60, W - 120, H - 120);
+  const accent = css(lv.risk);
+  g.fillStyle = accent; g.fillRect(60, 60, 16, H - 120);
+  const font = (w, sz) => g.font = `${w} ${sz}px "IBM Plex Sans", system-ui, sans-serif`;
+  const wrap = (t, x, y, max, lh) => { let line = ""; for (const w of t.split(" ")) { if (g.measureText(line + w).width > max) { g.fillText(line, x, y); y += lh; line = ""; } line += w + " "; } g.fillText(line, x, y); return y + lh; };
+  g.fillStyle = css("--muted"); font(500, 34); g.fillText("NIEBLA EN " + PLACE.name.toUpperCase(), 120, 150);
+  g.fillStyle = accent; font(700, 340); g.fillText(String(r.photo), 110, 520);
+  g.fillStyle = css("--muted"); font(500, 40); g.fillText("de 100 · puntuación de foto", 130, 590);
+  g.fillStyle = css("--fg"); font(700, 64); let y = wrap(lv.label, 120, 700, 840, 74);
+  font(500, 42);
+  const day = labelDay(dayOf(r.t), { weekday: "long", day: "numeric", month: "long" });
+  g.fillText(day.charAt(0).toUpperCase() + day.slice(1), 120, y + 20);
+  g.fillText("Ventana " + windowText(best) + " · " + r.lightName, 120, y + 80);
+  g.fillStyle = css("--muted"); font(400, 38);
+  y = wrap(`${sp.name} (${sp.alt} m) — ${best.spot.dir.t}. ${kind.t}.`, 120, y + 160, 840, 50);
+  g.fillText(`Niebla ${r.p} % · techo ${topTxt(r)}`, 120, y + 20);
+  g.font = '400 28px system-ui, sans-serif'; g.fillStyle = css("--faint");
+  g.fillText("Estimación orientativa · " + location.host, 120, H - 110);
+  const blob = await new Promise(res => c.toBlob(res, "image/png"));
+  const file = new File([blob], "niebla-" + PLACE.id + "-" + dayOf(r.t) + ".png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "Niebla en " + PLACE.name }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("share").addEventListener("click", shareCard);
 
 /* ---------- alertas prácticas de campo ----------
    Reglas sencillas sobre la previsión de la hora elegida. Son avisos de prudencia, no mediciones. */
@@ -2028,6 +2178,7 @@ $("rng-168").addEventListener("click", () => setRange(168, true));
 $("ord-photo").addEventListener("click", () => setOrder("photo", true));
 $("ord-fog").addEventListener("click", () => setOrder("fog", true));
 $("ics").addEventListener("click", downloadIcs);
+logPaint();
 
 /* El gráfico también se recorre con el teclado: sin esto solo existía para el ratón. */
 $("chart").addEventListener("keydown", ev => {
@@ -2073,6 +2224,7 @@ function paintPlaceChrome() {
   $("cam-card").hidden = !PLACE.camera;
   document.title = "Niebla en " + PLACE.name;
   paintSpotCard();
+  logFill();
   document.querySelectorAll("#place-seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.place === PLACE.id)));
 }
 function setPlace(id) {
