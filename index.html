@@ -262,6 +262,11 @@ svg.chart text { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .shot-body h3 { font-size: 1.02rem; color: var(--risk, var(--fg)); }
 .shot-body .when { font: 500 .88rem var(--mono); color: var(--fg); }
 .shot-body .detail { color: var(--muted); font-size: .9rem; }
+.field { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.field h4 { margin: 0 0 6px; font: 600 .78rem var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.field ul { margin: 0; padding-left: 18px; font-size: .86rem; line-height: 1.5; }
+.field li { margin: 3px 0; }
+.field li.warn { color: var(--r3); font-weight: 600; }
 .shot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 10px; margin-top: 16px; }
 .shot-grid .cell {
   border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; background: var(--surface-2);
@@ -356,6 +361,7 @@ details li { margin-bottom: 5px; }
     </div>
     <div class="shot-grid" id="s-grid"></div>
     <div class="spot" id="s-spot" hidden></div>
+    <div id="s-field" class="field" hidden></div>
     <p style="margin-top:12px;font:400 .74rem var(--mono);color:var(--faint)" id="s-sun">—</p>
   </section>
 
@@ -586,7 +592,14 @@ const LEVELS = [
 ];
 /* Parámetros que el usuario puede querer ajustar. fogUseful: probabilidad a partir de la cual hay
    niebla «útil» para fotografiar (nivel «Bruma o niebla local»); setupMin: margen para montar el equipo. */
-const CONFIG = { fogUseful: 35, setupMin: 30 };
+const CONFIG = {
+  fogUseful: 35, setupMin: 30,
+  /* Alertas de campo (F5) */
+  lensDep: 1.5,            // T−Td (°C) por debajo del cual la lente se empaña
+  tripodWind: 20, tripodGust: 30,   // km/h: viento y racha que mueven un trípode ligero
+  droneWind: 25, droneGust: 35,     // km/h
+  driveVis: 200            // m: visibilidad prevista por debajo de la cual conducir es delicado
+};
 const levelOf = p => LEVELS.find(l => p >= l.min);
 
 const WCODE = { 0:"despejado", 1:"poco nuboso", 2:"nuboso", 3:"cubierto", 45:"niebla", 48:"niebla engelante",
@@ -1216,12 +1229,55 @@ function paintShot() {
     + `<span class="swhy"><b>Niebla útil:</b> ${esc(fogUsefulText(best))}. <b>${esc(departText(best))}.</b></span>`
     + `<span class="sgeo"><a href="${mapsLink(sp.spot)}" target="_blank" rel="noopener">Cómo llegar: Google Maps ↗</a> · <a href="${wazeLink(sp.spot)}" target="_blank" rel="noopener">Waze ↗</a></span>`;
 
+  paintField(best);
   const mt = (k, pre) => sd.moon[k] == null ? "" : ` · ${pre} ${clock(sd.moon[k])}`;
   $("s-sun").textContent = `Ese día: orto ${sd.sun.orto ? clock(sd.sun.orto) : "—"}`
     + (sd.sun.azulIni ? ` · hora azul desde ${clock(sd.sun.azulIni)}` : "")
     + (sd.sun.doradaFin ? ` · dorada hasta ${clock(sd.sun.doradaFin)}` : "")
     + (sd.sun.ocaso ? ` · ocaso ${clock(sd.sun.ocaso)}` : "")
     + mt("sale", "luna sale a las") + mt("pone", "se pone a las");
+}
+
+/* ---------- alertas prácticas de campo ----------
+   Reglas sencillas sobre la previsión de la hora elegida. Son avisos de prudencia, no mediciones. */
+const FROSTY = new Set([48, 56, 57, 66, 67]);
+function fieldAlerts(w) {
+  const r = w.shotPeak, f = w.fogPeak, sp = w.spot.spot, out = [];
+  if (r.dep <= CONFIG.lensDep)
+    out.push(["warn", `Condensación en la lente: T−Td de ${num(r.dep)} °C. Lleva paño, parasol o calentador de lente y guarda la cámara en la bolsa hasta el último momento.`]);
+  if (r.ws >= CONFIG.tripodWind || (r.gu != null && r.gu >= CONFIG.tripodGust))
+    out.push(["warn", `Viento de ${num(r.ws, 0)} km/h${r.gu != null ? ` con rachas de ${num(r.gu, 0)}` : ""}: lastra el trípode y evita la columna central.`]);
+  if (f.T <= 0 || r.T <= 0 || FROSTY.has(f.code) || FROSTY.has(r.code))
+    out.push(["warn", `${FROSTY.has(f.code) || FROSTY.has(r.code) ? "Niebla engelante prevista" : "Temperatura bajo cero"} (${num(Math.min(f.T, r.T))} °C): hielo en carretera, en el trípode y en el frontal de la lente.`]);
+  const vis = f.vis != null ? f.vis : (f.p >= 75 ? 150 : null);
+  if (vis != null && vis < CONFIG.driveVis)
+    out.push(["warn", `Visibilidad prevista por debajo de ${CONFIG.driveVis} m en el pico de niebla (${f.vis != null ? visTxt(f.vis) : "estimada"}): conduce despacio y con antiniebla.`]);
+  out.push(["info", exposureHint(r, f)]);
+  out.push(["info", droneHint(r, sp)]);
+  return out;
+}
+/* Pista de exposición orientativa: en la niebla el exposímetro tiende a dejar el gris, de ahí la compensación positiva. */
+function exposureHint(r) {
+  const ev = r.p >= 60 ? "+1 a +1,7 EV" : r.p >= 35 ? "+0,3 a +1 EV" : "sin compensación especial";
+  let base;
+  if (r.sunAlt < -12) base = "Noche: trípode imprescindible; unos 10–30 s a f/4–5,6 e ISO 800–1600 (menos si hay luna alta).";
+  else if (r.sunAlt < -0.833) base = "Hora azul: trípode; del orden de 1/4 s a 4 s a f/8 e ISO 100–400.";
+  else if (r.sunAlt < 6) base = "Luz baja: del orden de 1/30–1/250 s a f/8 e ISO 100–200; con trípode puedes bajar el ISO.";
+  else base = "Luz alta: del orden de 1/250 s a f/8–11 e ISO 100.";
+  return `Exposición (orientativa, no una medición): ${base} Compensación de la niebla: ${ev}; revisa el histograma.`;
+}
+function droneHint(r, sp) {
+  const top = hasInv(r) && r.top != null ? Math.round(r.top) : null;
+  const wind = r.ws >= CONFIG.droneWind || (r.gu != null && r.gu >= CONFIG.droneGust);
+  return "Dron: " + (top == null ? "sin techo del banco estimado. " : `techo del banco hacia los ${top} m s.n.m. (${top >= sp.alt ? `${top - sp.alt} m por encima de ${sp.name}` : `${sp.alt - top} m por debajo de ${sp.name}`}). `)
+    + (wind ? `Viento de ${num(r.ws, 0)} km/h${r.gu != null ? ` y rachas de ${num(r.gu, 0)}` : ""}: demasiado para un dron ligero. ` : `Viento de ${num(r.ws, 0)} km/h. `)
+    + `Consulta el espacio aéreo en <a href="https://drones.enaire.es/" target="_blank" rel="noopener">ENAIRE Drones ↗</a>; esto no indica que el vuelo esté permitido.`;
+}
+function paintField(w) {
+  const el = $("s-field");
+  el.hidden = false;
+  el.innerHTML = "<h4>Avisos de campo</h4><ul>" + fieldAlerts(w).map(([k, t]) =>
+    `<li class="${k}">${k === "warn" ? "⚠ " : ""}${/<a /.test(t) ? t.replace(/^([^<]*)/, m => esc(m)) : esc(t)}</li>`).join("") + "</ul>";
 }
 
 /* ---------- fichas de mirador ---------- */
