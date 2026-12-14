@@ -32,7 +32,6 @@ const esc   = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /* Peso horario: la niebla de radiación vive de madrugada. */
 const HOUR_W = [0.85,0.90,0.95,1.00,1.00,1.00,1.00,1.00,0.95,0.85,0.65,0.45,0.35,0.30,0.30,0.30,0.35,0.45,0.55,0.65,0.70,0.75,0.80,0.82];
-const WEIGHTS = { dep: 0.30, rh: 0.18, wind: 0.18, cloud: 0.13, cool: 0.11, pres: 0.06, wet: 0.02, blh: 0.02 };
 
 const LEVELS = [
   { min: 75, label: "Niebla densa muy probable", risk: "var(--r4)", detail: "Visibilidad por debajo de 200 m en la vega y en los accesos bajos a la ciudad." },
@@ -44,6 +43,17 @@ const LEVELS = [
 /* Parámetros que el usuario puede querer ajustar. fogUseful: probabilidad a partir de la cual hay
    niebla «útil» para fotografiar (nivel «Bruma o niebla local»); setupMin: margen para montar el equipo. */
 const CONFIG = {
+  /* Parámetros del cálculo de la probabilidad y de la puntuación de foto: todo lo que se puede
+     ajustar a partir del backtest (scripts/backtest.py) está aquí y en HOUR_W/LEVELS. Cada previsión
+     archivada lleva el hash de este objeto (cfg), para saber con qué parámetros se calculó. */
+  model: {
+    wModel: 0.55, wPhys: 0.45,             // peso de la señal del modelo y del índice físico
+    sureVis: 0.80, sureFloor: 0.75,        // el modelo ya ve menos de ~300 m (visSig ≥ 0,80): suelo del 75 %
+    codeFloor: 0.70,                       // solo hay código de niebla, sin visibilidad
+    valley: { physMin: 0.70, modelMax: 0.35, physFull: 0.95, floorLo: 0.30, slope: 0.35 },   // corrección de valle: suelo del 30 al 65 %
+    photoFog: [0.18, 0.80],                // la niebla puntúa 0 en el 18 % y satura en el 80 %
+    weights: { dep: 0.30, rh: 0.18, wind: 0.18, cloud: 0.13, cool: 0.11, pres: 0.06, wet: 0.02, blh: 0.02 }
+  },
   fogUseful: 35, setupMin: 30,
   /* Alertas de campo (F5) */
   lensDep: 1.5,            // T−Td (°C) por debajo del cual la lente se empaña
@@ -55,6 +65,7 @@ const CONFIG = {
   moonMinFrac: 0.6,        // fracción iluminada mínima para listar alineaciones de la luna
   alignDays: 366           // días hacia delante que se calculan
 };
+const WEIGHTS = CONFIG.model.weights;
 const levelOf = p => LEVELS.find(l => p >= l.min);
 
 const WCODE = { 0:"despejado", 1:"poco nuboso", 2:"nuboso", 3:"cubierto", 45:"niebla", 48:"niebla engelante",
@@ -362,12 +373,13 @@ function buildSeries(h, sfx) {
     let p;
     if (model == null) p = phys;
     else {
-      p = 0.55 * model + 0.45 * phys;
-      if (visSig != null && visSig >= 0.80) p = Math.max(p, 0.75);        // el modelo ya ve menos de 300 m
-      else if (visSig == null && fogCode) p = Math.max(p, 0.70);          // sólo tenemos el código
+      const M = CONFIG.model, V = M.valley;
+      p = M.wModel * model + M.wPhys * phys;
+      if (visSig != null && visSig >= M.sureVis) p = Math.max(p, M.sureFloor);        // el modelo ya ve menos de 300 m
+      else if (visSig == null && fogCode) p = Math.max(p, M.codeFloor);               // sólo tenemos el código
       /* Corrección de valle: la física apunta a niebla y el modelo no la ve. Las mallas de
          7–13 km promedian la vega del Tajo con la meseta y se pierden la niebla de río. */
-      if (phys >= 0.70 && model < 0.35) p = Math.max(p, 0.30 + 0.35 * ramp(phys, 0.70, 0.95));
+      if (phys >= V.physMin && model < V.modelMax) p = Math.max(p, V.floorLo + V.slope * ramp(phys, V.physMin, V.physFull));
     }
 
     rows.push({ i, t, T, Td, dep, rh, ws, gu, cloudPrev, pr, wet, ps, vis, blh, code, cool, f,
@@ -446,7 +458,7 @@ function seaKind(r) {
                         : `Techo hacia los ${top} m: el banco se queda en el río, por debajo del casco. Vale para los puentes, no para la panorámica.` };
 }
 function photoOf(r) {
-  const fogF = clamp(ramp(r.p / 100, 0.18, 0.80));
+  const fogF = clamp(ramp(r.p / 100, CONFIG.model.photoFog[0], CONFIG.model.photoFog[1]));
   let v = fogF * r.light * (0.45 + 0.55 * r.sky) * (0.55 + 0.45 * r.sea);
   if (r.pr > 0.3) v *= 0.45;
   if (r.gu != null && r.gu > 28) v *= 0.6;
@@ -625,6 +637,14 @@ function computeForecast(main, ens) {
   WINDOWS = nightWindows();
 }
 
+/* Hash corto (FNV-1a) de los parámetros del modelo, para etiquetar cada previsión archivada. */
+function configHash() {
+  const txt = JSON.stringify([CONFIG.model, HOUR_W]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+
 /* Resumen compacto de la última previsión calculada, para archivarla: probabilidad de cada modelo,
    puntuación de foto y datos físicos del modelo principal, en las próximas `hours` horas, y las ventanas. */
 function forecastSnapshot(hours) {
@@ -634,7 +654,7 @@ function forecastSnapshot(hours) {
   const p = {};
   for (const s of SERIES) p[s.id] = idx.map(i => (s.rows[i] ? s.rows[i].p : null));
   return {
-    place: PLACE.id, start: ROWS[START] ? ROWS[START].t : null, elev: ELEV,
+    place: PLACE.id, start: ROWS[START] ? ROWS[START].t : null, elev: ELEV, cfg: configHash(),
     p, photo: col(r => r.photo), vis: col(r => rnd(r.vis)), blh: col(r => rnd(r.blh)), top: col(r => rnd(r.top)),
     inv: col(r => (r.inv == null ? null : Math.round(r.inv * 10) / 10)),
     windows: WINDOWS.map(w => ({
