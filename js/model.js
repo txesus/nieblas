@@ -588,3 +588,59 @@ function spreadAt(i) {
   return { lo: Math.min(...ps), hi: Math.max(...ps), mean: Math.round(ps.reduce((a, b) => a + b, 0) / ps.length), n: ps.length };
 }
 
+
+/* ---------- pipeline completo (lo usan el navegador y la Action) ---------- */
+/* Los miradores de data/miradores.json sustituyen a las listas de respaldo de este fichero.
+   high: por encima (o casi) del punto de referencia del lugar; así la cota decide, no una marca a mano. */
+function applySpotsDoc(doc) {
+  for (const id in PLACES) {
+    const list = doc && doc.lugares && doc.lugares[id];
+    const ok = Array.isArray(list) && list.length && list.every(s => s && s.name && isFinite(s.lat) && isFinite(s.lon) && isFinite(s.alt) && isFinite(s.bearing));
+    if (!ok) continue;
+    PLACES[id].spots = list.map(s => Object.assign({ bonus: 0, note: "", verificar: [] }, s, { high: typeof s.high === "boolean" ? s.high : s.alt >= PLACES[id].lm - 30 }));
+  }
+  SPOTS = PLACE.spots;
+}
+
+/* De las respuestas de Open-Meteo al estado completo: filas, modelos, hora de inicio y ventanas. */
+function computeForecast(main, ens) {
+  /* El techo del banco se mide desde el fondo del valle. En Toledo la cota del modelo (467 m) ya es la
+     del cauce; en Burujón el punto de malla cae en la meseta (531 m) y inflaría el techo ~95 m. */
+  if (PLACE.elevRef != null) ELEV = PLACE.elevRef;
+  else if (typeof main.elevation === "number") ELEV = main.elevation;
+  ROWS = buildSeries(main.hourly, "");
+  enrichPhoto(ROWS);
+  SERIES = [{ id: "best_match", name: "best_match", res: "mezcla automática", rows: ROWS }];
+  if (ens && ens.hourly.time.length === main.hourly.time.length) {
+    for (const m of ENS) {
+      const rows = buildSeries(ens.hourly, "_" + m.id);
+      if (rows.some(Boolean)) SERIES.push({ id: m.id, name: m.name, res: m.res, rows });
+    }
+  }
+  const key = madridNowKey();
+  let idx = ROWS.findIndex(r => r && r.t.slice(0, 13) === key);
+  if (idx < 0) idx = ROWS.findIndex(r => r && r.t.slice(0, 13) >= key);
+  START = Math.max(0, idx < 0 ? 0 : idx);
+  SEL = START;
+  WINDOWS = nightWindows();
+}
+
+/* Resumen compacto de la última previsión calculada, para archivarla: probabilidad de cada modelo,
+   puntuación de foto y datos físicos del modelo principal, en las próximas `hours` horas, y las ventanas. */
+function forecastSnapshot(hours) {
+  const n = Math.max(0, Math.min(hours, ROWS.length - START)), idx = Array.from({ length: n }, (_, k) => START + k);
+  const col = f => idx.map(i => (ROWS[i] ? f(ROWS[i]) : null));
+  const rnd = v => (v == null || Number.isNaN(v) ? null : Math.round(v));
+  const p = {};
+  for (const s of SERIES) p[s.id] = idx.map(i => (s.rows[i] ? s.rows[i].p : null));
+  return {
+    place: PLACE.id, start: ROWS[START] ? ROWS[START].t : null, elev: ELEV,
+    p, photo: col(r => r.photo), vis: col(r => rnd(r.vis)), blh: col(r => rnd(r.blh)), top: col(r => rnd(r.top)),
+    inv: col(r => (r.inv == null ? null : Math.round(r.inv * 10) / 10)),
+    windows: WINDOWS.map(w => ({
+      d: w.d, fog: { p: w.fogPeak.p, t: w.fogPeak.t }, photo: { v: w.shotPeak.photo, p: w.shotPeak.p, t: w.shotPeak.t },
+      from: w.from.t, to: w.to.t, spot: w.spot.spot.name,
+      useful: w.fog ? { from: w.fog.from.t, clear: w.fog.clear ? w.fog.clear.t : null } : null
+    }))
+  };
+}

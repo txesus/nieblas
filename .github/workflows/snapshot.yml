@@ -1,0 +1,65 @@
+name: Instantánea de datos
+
+# Guarda la previsión, los METAR y la observación de AEMET en la rama `data`, que lee la web.
+# Cron en UTC: cada hora y, de 01:00 a 08:00 UTC (≈ 03:00–09:00 hora de Madrid, con y sin horario
+# de verano), también y media. GitHub puede retrasar los cron entre 5 y 30 min.
+on:
+  schedule:
+    - cron: "7 * * * *"
+    - cron: "37 1-8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Una sola ejecución a la vez: dos pushes simultáneos a `data` se pisarían.
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # La rama `data` guarda solo datos, para no ensuciar el historial de `main`. Si aún no existe se crea vacía.
+      - name: Preparar la rama data
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -rf _data && mkdir _data && cd _data
+          git init -q -b data
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch -q --depth=1 origin data
+            git reset -q --hard FETCH_HEAD
+          fi
+
+      - name: Instantánea (previsión, METAR, AEMET)
+        id: snap
+        continue-on-error: true
+        env:
+          AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
+        run: node scripts/snapshot.mjs --out _data
+
+      - name: Publicar en la rama data
+        run: |
+          cd _data
+          git config user.name "niebla-bot"
+          git config user.email "niebla-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -q -m "Datos $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin data
+
+      # Si algún paso falló, la ejecución se marca en rojo después de publicar lo que sí se obtuvo.
+      - name: Fallar si la instantánea falló
+        if: steps.snap.outcome == 'failure'
+        run: exit 1

@@ -451,8 +451,9 @@ details li { margin-bottom: 5px; }
       <button class="ghost" id="aemet-reset" type="button" hidden>Cambiar clave</button>
     </header>
 
-    <div id="aemet-setup">
-      <p class="aemet-intro">AEMET OpenData es gratuita, pero pide una clave personal. Se solicita en un minuto en el
+    <details id="aemet-setup" class="aemet-adv" hidden>
+      <summary>Opción avanzada: usar tu propia clave de AEMET</summary>
+      <p class="aemet-intro">La web publica sola la observación de AEMET (la consulta una Action cada hora), así que normalmente no hace falta nada. Si esos datos no están disponibles, puedes usar tu propia clave. AEMET OpenData es gratuita, pero pide una clave personal. Se solicita en un minuto en el
         <a href="https://opendata.aemet.es/centrodedescargas/altaUsuario" target="_blank" rel="noopener">alta de usuario de AEMET</a>
         y llega por correo. La clave se guarda solo en este navegador y únicamente viaja a la propia AEMET.</p>
       <form id="aemet-form" class="aemet-form">
@@ -460,8 +461,8 @@ details li { margin-bottom: 5px; }
         <input id="aemet-key" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave de AEMET">
         <button class="ghost" type="submit">Guardar y consultar</button>
       </form>
-      <p id="aemet-msg" class="aemet-msg" hidden></p>
-    </div>
+    </details>
+    <p id="aemet-msg" class="aemet-msg" hidden></p>
 
     <div id="aemet-live" hidden>
       <div class="obs" id="obs"></div>
@@ -607,7 +608,7 @@ details li { margin-bottom: 5px; }
         <li class="api-ok"><b>Open-Meteo Forecast</b> — sin clave ni registro, CORS abierto, 7 días de datos horarios. Es la base de la app.</li>
         <li class="api-ok"><b>Multimodelo de Open-Meteo</b> — en una sola petición: <code>best_match</code>, <b>ICON-EU</b> (7 km), <b>GFS</b> (13 km), <b>KNMI Harmonie</b> (5,5 km) y <b>UKMO</b> (10 km) publican visibilidad para Toledo.</li>
         <li class="api-ok"><b>ECMWF IFS</b> (25 km) y <b>Météo-France ARPEGE</b> (11 km) — no publican visibilidad para este punto, así que entran al conjunto con el índice físico solo, que se calcula con variables que sí dan (T, T<sub>d</sub>, humedad, viento, nubosidad baja, presión). Aparecen marcados como «solo física».</li>
-        <li class="api-ok"><b>aviationweather.gov (METAR)</b> — visibilidad medida por observadores. No manda cabeceras CORS, así que <code>serve.py</code> hace de proxy en <code>/api/metar</code> y se las añade. Si abres el <code>index.html</code> sin ese servidor, la tarjeta no aparece y el resto sigue funcionando. Los aeródromos están a 50–85 km y en otra cuenca: es contexto regional, no una medida de Toledo.</li>
+        <li class="api-ok"><b>aviationweather.gov (METAR)</b> — visibilidad medida por observadores. No manda cabeceras CORS, así que una GitHub Action lo descarga cada hora y lo publica en la rama <code>data</code>, que sí se puede leer desde la web. Si esos datos aún no existen, la tarjeta no aparece y el resto sigue funcionando. Los aeródromos están a 50–85 km y en otra cuenca: es contexto regional, no una medida de Toledo.</li>
         <li class="api-ok"><b>AEMET OpenData</b> — observación oficial con <b>visibilidad medida</b>. Gratuita, con CORS abierto, pero exige clave personal (va como parámetro <code>api_key</code>: la cabecera no pasa el <i>preflight</i>). Responde en dos pasos y en ISO-8859-15. Se intenta la estación de Toledo (3260B) y, si no publica visibilidad, se busca la más cercana que sí lo haga.</li>
         <li class="api-ok"><b>SkylineWebcams</b> — fotograma en directo del Puente de San Martín. Permite la imagen, no el vídeo incrustado.</li>
         <li class="api-ok"><b>Niveles de presión de Open-Meteo</b> — <code>temperature_925hPa</code> y <code>boundary_layer_height</code>, en la misma petición y sin coste añadido. De ahí salen la inversión térmica y el techo del banco, que son lo que decide si la foto es un mar de nieblas o una pared blanca.</li>
@@ -638,14 +639,7 @@ async function loadSpots() {
     const res = await fetch("data/miradores.json");
     if (!res.ok) throw new Error("sin fichero");
     const doc = await res.json();
-    for (const id in PLACES) {
-      const list = doc.lugares && doc.lugares[id];
-      const ok = Array.isArray(list) && list.length && list.every(s => s && s.name && isFinite(s.lat) && isFinite(s.lon) && isFinite(s.alt) && isFinite(s.bearing));
-      if (!ok) continue;
-      /* high: por encima (o casi) del punto de referencia del lugar; así la cota decide, no una marca a mano. */
-      PLACES[id].spots = list.map(s => Object.assign({ bonus: 0, note: "", verificar: [] }, s, { high: typeof s.high === "boolean" ? s.high : s.alt >= PLACES[id].lm - 30 }));
-    }
-    SPOTS = PLACE.spots;
+    applySpotsDoc(doc);
     if (Array.isArray(doc.monumentos) && doc.monumentos.every(m => m && m.name && isFinite(m.lat) && isFinite(m.lon) && isFinite(m.cotaTop))) MONUMENTS = doc.monumentos;
   } catch (e) { /* respaldo embebido */ }
 }
@@ -1441,6 +1435,15 @@ const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return 
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
 
+/* Datos publicados por la Action en la rama `data` (raw.githubusercontent.com manda CORS y no necesita proxy).
+   En localhost se puede apuntar a otra carpeta con ?data=/ruta/ para probar. */
+const DATA_BASE = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get("data"))
+  || "https://raw.githubusercontent.com/txesus/nieblas/data/";
+async function dataJson(name) {
+  const res = await fetch(DATA_BASE + name, { cache: "no-cache" });
+  if (!res.ok) throw new Error(name + ": " + res.status);
+  return res.json();
+}
 const AEMET_API = "https://opendata.aemet.es/opendata/api";
 const AEMET_STATION = "3260B";   // Toledo; si no publica visibilidad se busca la más cercana que sí
 let OBS = null;
@@ -1504,10 +1507,26 @@ function aemetMsg(text, ok) {
   el.textContent = text || "";
 }
 
+/* Observación ya consultada por la Action (data/aemet.json): no pide nada al visitante. */
+async function loadAemetShared() {
+  const doc = await dataJson("aemet.json");
+  const rows = (doc.rows || []).filter(o => o && o.fint).sort((a, b) => a.fint < b.fint ? -1 : 1);
+  if (!rows.length) throw new Error("sin observaciones");
+  const withVis = rows.filter(o => o.vis != null);
+  OBS = { last: rows[rows.length - 1], lastVis: withVis[withVis.length - 1] || null, station: doc.station, n: rows.length, updated: doc.updated };
+  $("aemet-setup").hidden = true;
+  $("aemet-reset").hidden = true;
+  $("aemet-live").hidden = false;
+  aemetMsg("", true);
+  paintAemet();
+  paintVerdict();
+}
+
 async function loadAemet() {
+  try { await loadAemetShared(); return; } catch (e) { /* sin datos compartidos: clave propia */ }
   const key = lsGet(LS_KEY);
   $("aemet-reset").hidden = !key;
-  if (!key) { $("aemet-setup").hidden = false; $("aemet-live").hidden = true; OBS = null; aemetMsg(""); return; }
+  if (!key) { $("aemet-setup").hidden = false; $("aemet-setup").open = true; $("aemet-live").hidden = true; OBS = null; aemetMsg(""); return; }
   aemetMsg("Consultando la observación de AEMET…", true);
   try {
     const st = await resolveStation(key);
@@ -1573,9 +1592,8 @@ function paintAemet() {
 
 /* ---------- METAR de aeródromos ----------
    aviationweather.gov publica visibilidad medida, pero no manda cabeceras CORS, así que el
-   navegador no puede llamarla directamente. serve.py hace de proxy en /api/metar y añade
-   las cabeceras. Si la app se sirve como fichero estático, el proxy no existe y la tarjeta
-   simplemente no aparece. */
+   navegador no puede llamarla directamente. La Action snapshot.yml la descarga y la publica en
+   data/metar.json (rama `data`). Solo en localhost queda el proxy de serve.py como respaldo. */
 const AERO = [
   { id: "LEGT", name: "Getafe",         lat: 40.2942, lon: -3.7236 },
   { id: "LEVS", name: "Cuatro Vientos", lat: 40.3711, lon: -3.7853 },
@@ -1600,9 +1618,15 @@ function metarVis(v) {
 
 async function loadMetar() {
   try {
-    const res = await fetch("/api/metar?ids=" + AERO.map(a => a.id).join(",") + "&hours=3");
-    if (!res.ok) throw new Error("proxy no disponible");
-    const data = await res.json();
+    /* Lo normal es leer el METAR que publica la Action; el proxy de serve.py solo sirve como respaldo en local. */
+    let data;
+    try { data = (await dataJson("metar.json")).data; }
+    catch (e) {
+      if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) throw e;
+      const res = await fetch("/api/metar?ids=" + AERO.map(a => a.id).join(",") + "&hours=3");
+      if (!res.ok) throw new Error("proxy no disponible");
+      data = await res.json();
+    }
     if (!Array.isArray(data) || !data.length) throw new Error("sin observaciones");
 
     const latest = new Map();
@@ -1636,7 +1660,7 @@ async function loadMetar() {
       : "Ninguno de los cuatro declara niebla en este momento.";
     $("metar-card").hidden = false;
   } catch (e) {
-    $("metar-card").hidden = true;   // servido como fichero estático, sin proxy
+    $("metar-card").hidden = true;   // aún no hay datos publicados por la Action
   }
 }
 
@@ -1729,29 +1753,10 @@ async function load() {
     const placeId = PLACE.id;
     const [main, ens] = await Promise.all([fetchMain(), fetchEnsemble()]);
     if (placeId !== PLACE.id) return;          // el usuario cambió de lugar mientras se descargaba
-    /* El techo del banco se mide desde el fondo del valle. En Toledo la cota del modelo (467 m) ya es la
-       del cauce; en Burujón el punto de malla cae en la meseta (531 m) y inflaría el techo ~95 m. */
-    if (PLACE.elevRef != null) ELEV = PLACE.elevRef;
-    else if (typeof main.elevation === "number") ELEV = main.elevation;
-    ROWS = buildSeries(main.hourly, "");
-    enrichPhoto(ROWS);
-    SERIES = [{ id: "best_match", name: "best_match", res: "mezcla automática", rows: ROWS }];
-    if (ens && ens.hourly.time.length === main.hourly.time.length) {
-      for (const m of ENS) {
-        const rows = buildSeries(ens.hourly, "_" + m.id);
-        if (rows.some(Boolean)) SERIES.push({ id: m.id, name: m.name, res: m.res, rows });
-      }
-    }
-
-    const key = madridNowKey();
-    let idx = ROWS.findIndex(r => r && r.t.slice(0, 13) === key);
-    if (idx < 0) idx = ROWS.findIndex(r => r && r.t.slice(0, 13) >= key);
-    START = Math.max(0, idx < 0 ? 0 : idx);
-    SEL = START;
+    computeForecast(main, ens);
 
     $("status").hidden = true;
     $("chart-card").hidden = false;
-    WINDOWS = nightWindows();
     trendUpdate();
     paintVerdict(); paintShot(); paintChart(); paintFactors(); paintNights(); fogMapShow();
 
