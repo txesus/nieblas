@@ -343,6 +343,17 @@ details li { margin-bottom: 5px; }
     <p style="margin-top:12px;font:400 .74rem var(--mono);color:var(--faint)" id="s-sun">—</p>
   </section>
 
+  <section class="card" id="spots-card">
+    <header>
+      <div>
+        <h2>Fichas de los miradores</h2>
+        <p>Cota, orientación de la toma y datos de acceso. Lo que aparece como «pendiente» no está verificado sobre el terreno.</p>
+      </div>
+    </header>
+    <div class="seg" id="spot-seg" role="group" aria-label="Mirador" style="margin:0 0 12px;flex-wrap:wrap"></div>
+    <div id="spot-sheet" aria-live="polite"></div>
+  </section>
+
   <section class="card" id="map-card" hidden>
     <header>
       <div>
@@ -739,6 +750,24 @@ function applyPlace(id) {
 }
 try { applyPlace(localStorage.getItem(LS_PLACE)); } catch (e) { applyPlace("toledo"); }
 
+/* Los miradores viven en data/miradores.json (fuente de verdad, con las fichas). Las listas de arriba
+   son solo el respaldo para cuando el fichero no se puede leer (p. ej. abriendo index.html sin servidor). */
+async function loadSpots() {
+  try {
+    const res = await fetch("data/miradores.json");
+    if (!res.ok) throw new Error("sin fichero");
+    const doc = await res.json();
+    for (const id in PLACES) {
+      const list = doc.lugares && doc.lugares[id];
+      const ok = Array.isArray(list) && list.length && list.every(s => s && s.name && isFinite(s.lat) && isFinite(s.lon) && isFinite(s.alt) && isFinite(s.bearing));
+      if (!ok) continue;
+      /* high: por encima (o casi) del punto de referencia del lugar; así la cota decide, no una marca a mano. */
+      PLACES[id].spots = list.map(s => Object.assign({ bonus: 0, note: "", verificar: [] }, s, { high: typeof s.high === "boolean" ? s.high : s.alt >= PLACES[id].lm - 30 }));
+    }
+    SPOTS = PLACE.spots;
+  } catch (e) { /* respaldo embebido */ }
+}
+
 const angleGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 function lightDir(gap) {
   if (gap >= 130) return { t: "sol a la espalda", why: "la ciudad se ilumina de frente, con el banco encendido en primer plano" };
@@ -1002,6 +1031,8 @@ function pickSpot(r) {
     let sc = gap == null ? 0.5 : gap >= 50 && gap < 130 ? 1 : gap >= 130 ? 0.86 : 0.62;
     sc += s.bonus;
     if (!buried && !shallow && r.top != null && r.top >= CASCO - 9) sc += 0.08;  // banco profundo: mejor desde arriba
+    /* Cota del mirador frente al techo del banco: por encima se ve el banco desde arriba; por debajo, dentro. */
+    if (hasInv(r) && r.top != null && r.p >= 22) sc += s.alt > r.top + 10 ? 0.06 : s.alt < r.top - 10 ? -0.06 : 0;
     return { spot: s, gap, sc, dir: gap == null ? NO_DIR : lightDir(gap) };
   }).sort((a, b) => b.sc - a.sc);
 
@@ -1143,6 +1174,38 @@ function paintShot() {
     + (sd.sun.ocaso ? ` · ocaso ${clock(sd.sun.ocaso)}` : "")
     + mt("sale", "luna sale a las") + mt("pone", "se pone a las");
 }
+
+/* ---------- fichas de mirador ---------- */
+let SPOT_SEL = 0;
+const SPOT_FIELDS = [
+  ["alt", "Cota", v => v + " m"], ["bearing", "Azimut de la toma", v => v + "° (" + compass(v) + ")"],
+  ["mejorLuz", "Mejor franja de luz", v => v], ["acceso", "Acceso", v => v], ["aparcamiento", "Aparcamiento", v => v],
+  ["dificultad", "Dificultad", v => v], ["focal", "Focal recomendada", v => v],
+  ["minutosCoche", "En coche", v => v + " min"], ["minutosAPie", "A pie", v => v + " min"]
+];
+const compass = d => ["N","NE","E","SE","S","SO","O","NO"][Math.round(d / 45) % 8];
+function paintSpotCard() {
+  const list = SPOTS;
+  if (SPOT_SEL >= list.length) SPOT_SEL = 0;
+  $("spot-seg").innerHTML = list.map((s, k) => `<button type="button" data-k="${k}" aria-pressed="${k === SPOT_SEL}">${esc(s.name)}</button>`).join("");
+  const s = list[SPOT_SEL];
+  if (!s) { $("spot-sheet").innerHTML = ""; return; }
+  const pend = new Set(s.verificar || []);
+  const cells = SPOT_FIELDS.map(([k, label, fmt]) => {
+    const v = s[k], missing = v == null || v === "";
+    const note = missing ? "pendiente de verificar" : pend.has(k) ? "sin verificar sobre el terreno" : "";
+    return `<div class="cell"><span class="k">${esc(label)}</span><span class="v">${missing ? "—" : esc(fmt(v))}</span><span class="s">${esc(note)}</span></div>`;
+  }).join("");
+  $("spot-sheet").innerHTML = `<p style="margin:0 0 10px;color:var(--muted)">${esc(s.note.charAt(0).toUpperCase() + s.note.slice(1))}.</p>`
+    + `<div class="shot-grid">${cells}</div>`
+    + (s.foto ? `<img src="${esc(s.foto)}" alt="Foto de referencia desde ${esc(s.name)}" loading="lazy" style="max-width:100%;margin-top:12px;border-radius:8px">` : "")
+    + `<p style="margin-top:12px"><a href="${mapsLink(s)}" target="_blank" rel="noopener">Cómo llegar ↗</a></p>`;
+}
+const mapsLink = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+$("spot-seg").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-k]");
+  if (b) { SPOT_SEL = Number(b.dataset.k); paintSpotCard(); }
+});
 
 /* ---------- gráfico ---------- */
 function paintChart() {
@@ -1888,6 +1951,7 @@ function paintPlaceChrome() {
   $("map-title").textContent = "Mapa de niebla de " + PLACE.name;
   $("cam-card").hidden = !PLACE.camera;
   document.title = "Niebla en " + PLACE.name;
+  paintSpotCard();
   document.querySelectorAll("#place-seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.place === PLACE.id)));
 }
 function setPlace(id) {
@@ -1902,10 +1966,12 @@ $("place-seg").addEventListener("click", ev => {
   const b = ev.target.closest("button[data-place]");
   if (b) setPlace(b.dataset.place);
 });
-paintPlaceChrome();
-load();
-loadAemet();
-loadMetar();
+loadSpots().then(() => {
+  paintPlaceChrome();
+  load();
+  loadAemet();
+  loadMetar();
+});
 setInterval(() => { load(); loadAemet(); loadMetar(); }, 15 * 60 * 1000);
 setInterval(refreshCam, 60 * 1000);
 </script>
