@@ -263,6 +263,11 @@ svg.chart text { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .shot-body .when { font: 500 .88rem var(--mono); color: var(--fg); }
 .shot-body .detail { color: var(--muted); font-size: .9rem; }
 .muted { color: var(--muted); }
+.acc-grid { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 10px 0; }
+.acc-table { border-collapse: collapse; font-size: .86rem; }
+.acc-table th, .acc-table td { padding: 5px 12px; text-align: right; border-bottom: 1px solid var(--line); }
+.acc-table th:first-child { text-align: left; }
+svg.calib { width: 250px; height: auto; }
 .align-cal { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 10px 0; }
 .al-m b { display: block; font: 600 .72rem var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); margin-bottom: 3px; }
 .al-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
@@ -358,6 +363,7 @@ details li { margin-bottom: 5px; }
       <p class="eyebrow" id="v-when">—</p>
       <h2 id="v-label">—</h2>
       <p class="detail" id="v-detail">—</p>
+      <p class="detail" id="v-calib" style="font-size:.8rem;color:var(--muted)" hidden></p>
     </div>
   </section>
 
@@ -365,7 +371,7 @@ details li { margin-bottom: 5px; }
     <header>
       <div>
         <h2>La mejor ventana para fotografiar</h2>
-        <p style="color:var(--muted);font-size:.85rem;margin-top:2px">Niebla y luz tienen que coincidir: se puntúa cada hora cruzando probabilidad, altura del sol y de la luna, cielo limpio por encima y techo estimado del banco.</p>
+        <p style="color:var(--muted);font-size:.85rem;margin-top:2px">Niebla y luz tienen que coincidir: se puntúa cada hora cruzando el nivel de niebla, altura del sol y de la luna, cielo limpio por encima y techo estimado del banco.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="ghost" id="share" type="button">Compartir imagen</button>
@@ -402,7 +408,7 @@ details li { margin-bottom: 5px; }
     <header>
       <div>
         <h2 id="map-title">Mapa de niebla de Toledo</h2>
-        <p>La niebla cubre las celdas por debajo del techo del banco; los puntos son los miradores, coloreados por probabilidad.</p>
+        <p>La niebla cubre las celdas por debajo del techo del banco; los puntos son los miradores, coloreados por nivel de niebla.</p>
       </div>
     </header>
     <div class="fogmap-ctl">
@@ -495,7 +501,7 @@ details li { margin-bottom: 5px; }
     </header>
     <div class="chart-box"><svg class="chart" id="chart" viewBox="0 0 960 300" tabindex="0" role="img" aria-label="Curva de probabilidad de niebla y de calidad fotográfica. Usa las flechas para recorrer las horas."></svg></div>
     <div class="legend">
-      <span><i style="background:var(--accent)"></i>Probabilidad de niebla (modelo principal)</span>
+      <span><i style="background:var(--accent)"></i><span id="lg-prob">Índice de niebla</span> (modelo principal)</span>
       <span><i style="background:var(--accent);opacity:.3"></i>Horquilla entre modelos</span>
       <span><i style="background:var(--r2)"></i>Calidad fotográfica</span>
       <span><i style="background:var(--r2);opacity:.28"></i>Hora azul y dorada</span>
@@ -577,6 +583,16 @@ details li { margin-bottom: 5px; }
     </form>
     <p id="log-msg" class="muted" aria-live="polite" style="margin:8px 0"></p>
     <div id="log-list"></div>
+  </section>
+
+  <section class="card" id="acc-card">
+    <header>
+      <div>
+        <h2>Cómo acertamos</h2>
+        <p id="acc-sub">Lo pronosticado frente a la visibilidad medida por AEMET en Toledo, en los últimos 30 días.</p>
+      </div>
+    </header>
+    <div id="acc-body"><p class="muted">Aún no hay datos verificados: la Action los va acumulando cada hora.</p></div>
   </section>
 
   <footer>
@@ -1405,7 +1421,7 @@ function buildIcs() {
       "LOCATION:" + icsEsc(sp.spot.name + ", " + PLACE.name),
       "GEO:" + sp.spot.lat + ";" + sp.spot.lon,
       "DESCRIPTION:" + icsEsc(
-        `Probabilidad de niebla ${w.fogPeak.p} %, máximo a las ${hhmm(w.fogPeak.t)}. ${kind.s} `
+        `${calibOk() ? "Probabilidad de niebla" : "Índice de niebla"} ${w.fogPeak.p} %, máximo a las ${hhmm(w.fogPeak.t)}. ${kind.s} `
         + `Luz: ${r.lightName}, sol a ${num(r.sunAlt)}°. Luna al ${Math.round(r.moonFrac * 100)} % (${moonName(r.moonPhase)}). `
         + `Desde ${sp.spot.name} (${sp.spot.alt} m): ${sp.dir.t}, ${sp.dir.why}. `
         + `Estimación orientativa; vuelve a mirar el día antes.`),
@@ -1444,6 +1460,55 @@ async function dataJson(name) {
   if (!res.ok) throw new Error(name + ": " + res.status);
   return res.json();
 }
+/* ---------- «Cómo acertamos» y palabra «probabilidad» ----------
+   backtest.json lo escribe scripts/backtest.py. Mientras la calibración no sea buena (o no haya datos
+   suficientes) lo que sale del modelo se llama «índice de niebla», no «probabilidad». */
+let CALIB = null;
+const calibOk = () => !!(CALIB && CALIB.calibration && CALIB.calibration.ok);
+const probPhrase = p => calibOk() ? `${p} % de probabilidad` : `un índice de niebla de ${p}`;
+function applyProbWord() {
+  $("lg-prob").textContent = calibOk() ? "Probabilidad de niebla" : "Índice de niebla";
+  $("sub").textContent = PLACE.sub.replace("Probabilidad horaria de niebla", calibOk() ? "Probabilidad horaria de niebla" : "Índice horario de niebla");
+  const n = $("v-calib");
+  n.hidden = calibOk();
+  n.textContent = calibOk() ? "" : "Índice de niebla sin calibrar: sirve para comparar horas y noches entre sí, pero un 70 % no significa que vaya a haber niebla 7 de cada 10 veces. Se calibrará con el histórico que acumula la Action (ver «Cómo acertamos»).";
+}
+const pct = v => v == null ? "—" : Math.round(v * 100) + " %";
+function paintAccuracy() {
+  const el = $("acc-body");
+  const m = CALIB && CALIB.series && CALIB.series.best_match && CALIB.series.best_match.madrugada;
+  if (!CALIB || !m || !m.n) {
+    el.innerHTML = `<p class="muted">Aún no hay horas verificadas: la Action guarda cada hora la previsión y la visibilidad de AEMET, y las compara cuando pasan.</p>`;
+    return;
+  }
+  const c = CALIB.calibration, w = CALIB.window;
+  $("acc-sub").textContent = `Previsión hecha con al menos ${CALIB.lead_min} h de antelación frente a la visibilidad medida por AEMET (niebla = menos de 1 km), del ${labelDay(w.from)} al ${labelDay(w.to)}. Solo horas de madrugada (00–10 h).`;
+  const rows = Object.entries(m.thresholds).map(([T, t]) =>
+    `<tr><th scope="row">≥ ${esc(T)} %</th><td>${pct(t.accuracy)}</td><td>${pct(t.pod)}</td><td>${pct(t.far)}</td><td>${t.tp} / ${t.fn} / ${t.fp}</td></tr>`).join("");
+  /* Curva de calibración: lo pronosticado (x) frente a lo observado (y); la diagonal es la calibración perfecta. */
+  const pts = m.calibration.filter(b => b.n > 0);
+  const X = v => 30 + v * 200, Y = v => 130 - v * 110;
+  const svg = `<svg viewBox="0 0 250 160" class="calib" role="img" aria-label="Curva de calibración: ${pts.map(b => `previsto ${Math.round(b.mean_p * 100)} %, observado ${Math.round(b.obs * 100)} %`).join("; ")}">
+    <line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="var(--line-strong)" stroke-dasharray="4 3"/>
+    <polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${pts.map(b => X(b.mean_p) + "," + Y(b.obs)).join(" ")}"/>
+    ${pts.map(b => `<circle cx="${X(b.mean_p)}" cy="${Y(b.obs)}" r="${Math.min(6, 2 + Math.sqrt(b.n) / 3)}" fill="var(--accent)"><title>previsto ${Math.round(b.mean_p * 100)} % · observado ${Math.round(b.obs * 100)} % · ${b.n} horas</title></circle>`).join("")}
+    <text x="${X(0.5)}" y="154" text-anchor="middle" font-size="9" fill="var(--faint)">previsto →</text>
+    <text x="8" y="${Y(0.5)}" font-size="9" fill="var(--faint)" transform="rotate(-90 8 ${Y(0.5)})" text-anchor="middle">observado →</text></svg>`;
+  el.innerHTML = `<p><b>${calibOk() ? "Calibrado." : "Sin calibrar."}</b> ${calibOk()
+      ? "Cuando el modelo da un 70 %, la niebla aparece de verdad en torno al 70 % de las veces."
+      : "Por eso se muestra como «índice de niebla»: " + esc(c.reasons.join("; ")) + "."}</p>
+    <div class="acc-grid">
+      <table class="acc-table"><thead><tr><th>Umbral</th><th>Aciertos</th><th title="Niebla observada que se avisó">Detectada</th><th title="Avisos que no se cumplieron">Falsa alarma</th><th title="Aciertos / fallos / falsas alarmas">TP / FN / FP</th></tr></thead><tbody>${rows}</tbody></table>
+      ${svg}
+    </div>
+    <p class="muted" style="font-size:.8rem">${m.n} horas verificadas, ${m.events} con niebla (${pct(m.base_rate)}). Puntuación de Brier ${num(m.brier, 3)} (referencia climatológica ${num(m.brier_ref, 3)}; mejora ${m.bss == null ? "—" : Math.round(m.bss * 100) + " %"}). Error de calibración medio ${num(m.ece, 3)}.</p>`;
+}
+async function loadBacktest() {
+  try { CALIB = await dataJson("backtest.json"); } catch (e) { CALIB = null; }
+  applyProbWord();
+  paintAccuracy();
+}
+
 const AEMET_API = "https://opendata.aemet.es/opendata/api";
 const AEMET_STATION = "3260B";   // Toledo; si no publica visibilidad se busca la más cercana que sí
 let OBS = null;
@@ -1576,7 +1641,7 @@ function paintAemet() {
     const mv = row.vis;
     const dep = o.ta != null && o.tpr != null ? o.ta - o.tpr : null;
     const diff = mv == null ? null : Math.round((visM - mv) / 100) / 10;
-    txt = `Para esa misma hora el modelo daba ${visTxt(mv)} de visibilidad y un ${row.p} % de probabilidad`
+    txt = `Para esa misma hora el modelo daba ${visTxt(mv)} de visibilidad y ${probPhrase(row.p)}`
       + (diff == null ? ". " : `, o sea ${Math.abs(diff)} km ${diff > 0 ? "menos" : "más"} de los medidos. `)
       + (dep == null ? "" : `La estación mide una depresión del punto de rocío de ${num(dep)} °C. `)
       + (visM < 1000 ? "Hay niebla ahora mismo." : visM < 5000 ? "Hay bruma ahora mismo." : "Sin niebla en la estación.");
@@ -1835,6 +1900,7 @@ function paintPlaceChrome() {
   $("h1").textContent = "Niebla en " + PLACE.name;
   $("eyebrow").textContent = PLACE.eyebrow;
   $("sub").textContent = PLACE.sub;
+  if ($("lg-prob")) applyProbWord();
   $("map-title").textContent = "Mapa de niebla de " + PLACE.name;
   $("cam-card").hidden = !PLACE.camera;
   document.title = "Niebla en " + PLACE.name;
@@ -1854,6 +1920,7 @@ $("place-seg").addEventListener("click", ev => {
   const b = ev.target.closest("button[data-place]");
   if (b) setPlace(b.dataset.place);
 });
+loadBacktest();
 loadSpots().then(() => {
   paintPlaceChrome();
   load();

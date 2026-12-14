@@ -49,6 +49,11 @@ jobs:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
         run: node scripts/snapshot.mjs --out _data
 
+      # Compara lo pronosticado con lo observado (últimos 30 días); la web lo muestra en «Cómo acertamos».
+      - name: Backtest
+        continue-on-error: true
+        run: python3 scripts/backtest.py --data _data --days 30 --out _data/backtest.json
+
       - name: Publicar en la rama data
         run: |
           cd _data
