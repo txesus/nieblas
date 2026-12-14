@@ -263,6 +263,16 @@ svg.chart text { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .shot-body .when { font: 500 .88rem var(--mono); color: var(--fg); }
 .shot-body .detail { color: var(--muted); font-size: .9rem; }
 .muted { color: var(--muted); }
+.align-cal { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 10px 0; }
+.al-m b { display: block; font: 600 .72rem var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); margin-bottom: 3px; }
+.al-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.al-d { aspect-ratio: 1; font: 400 .6rem/1 var(--mono); display: flex; align-items: center; justify-content: center; border-radius: 3px; background: var(--surface-2); color: var(--faint); }
+.al-d.sol { background: var(--r2); color: #fff; font-weight: 700; }
+.al-d.luna { background: var(--accent); color: #fff; font-weight: 700; }
+.al-d.both { background: linear-gradient(135deg, var(--r2) 50%, var(--accent) 50%); color: #fff; font-weight: 700; }
+.al-d.hit { outline: 2px solid var(--r4); outline-offset: 1px; }
+.al-ev { border-top: 1px solid var(--line); padding: 8px 0; font-size: .86rem; }
+.al-ev.hit { border-left: 3px solid var(--r4); padding-left: 10px; }
 .log-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; }
 .log-form label { display: flex; flex-direction: column; gap: 4px; font: 500 .7rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
 .log-form label.wide { grid-column: 1 / -1; }
@@ -373,6 +383,7 @@ details li { margin-bottom: 5px; }
     <div class="shot-grid" id="s-grid"></div>
     <div class="spot" id="s-spot" hidden></div>
     <div id="s-field" class="field" hidden></div>
+    <p id="s-align" class="field" hidden style="margin-top:10px"></p>
     <p style="margin-top:12px;font:400 .74rem var(--mono);color:var(--faint)" id="s-sun">—</p>
   </section>
 
@@ -520,6 +531,26 @@ details li { margin-bottom: 5px; }
     <div class="nights" id="nights"></div>
   </section>
 
+  <section class="card" id="align-card">
+    <header>
+      <div>
+        <h2>Alineaciones del sol y la luna</h2>
+        <p id="align-sub">Días en que el sol o la luna salen o se ponen justo detrás de un monumento, vistos desde cada mirador.</p>
+      </div>
+      <button class="ghost" id="align-go" type="button">Calcular el año</button>
+    </header>
+    <div id="align-body" hidden>
+      <div class="log-form" style="margin-bottom:10px">
+        <label>Mirador<select id="al-spot"></select></label>
+        <label>Astro<select id="al-body"><option value="both">Sol y luna</option><option value="sol">Solo sol</option><option value="luna">Solo luna</option></select></label>
+      </div>
+      <p id="align-warn" class="muted" aria-live="polite"></p>
+      <div id="align-cal" class="align-cal"></div>
+      <div id="align-list"></div>
+      <p class="muted" style="font-size:.78rem">Cálculo geométrico con el azimut del mirador al monumento y la altura aparente de su parte más alta (con refracción y paralaje de la luna). Coordenadas y alturas de los monumentos sin verificar: tolerancia ±<span id="al-tol"></span>°. Al fotografiar, comprueba la posición real.</p>
+    </div>
+  </section>
+
   <section class="card" id="log-card">
     <header>
       <div>
@@ -636,7 +667,11 @@ const CONFIG = {
   lensDep: 1.5,            // T−Td (°C) por debajo del cual la lente se empaña
   tripodWind: 20, tripodGust: 30,   // km/h: viento y racha que mueven un trípode ligero
   droneWind: 25, droneGust: 35,     // km/h
-  driveVis: 200            // m: visibilidad prevista por debajo de la cual conducir es delicado
+  driveVis: 200,           // m: visibilidad prevista por debajo de la cual conducir es delicado
+  /* Alineaciones (F3) */
+  alignTolDeg: 1.0,        // tolerancia en azimut entre el astro y el monumento
+  moonMinFrac: 0.6,        // fracción iluminada mínima para listar alineaciones de la luna
+  alignDays: 366           // días hacia delante que se calculan
 };
 const levelOf = p => LEVELS.find(l => p >= l.min);
 
@@ -822,6 +857,12 @@ try { applyPlace(localStorage.getItem(LS_PLACE)); } catch (e) { applyPlace("tole
 
 /* Los miradores viven en data/miradores.json (fuente de verdad, con las fichas). Las listas de arriba
    son solo el respaldo para cuando el fichero no se puede leer (p. ej. abriendo index.html sin servidor). */
+/* Monumentos hacia los que se calculan las alineaciones (solo Toledo). Respaldo; la fuente es el JSON. */
+let MONUMENTS = [
+  { name: "Catedral", lat: 39.8574, lon: -4.0243, cotaTop: 620 },
+  { name: "Alcázar", lat: 39.8584, lon: -4.0206, cotaTop: 600 },
+  { name: "San Juan de los Reyes", lat: 39.8559, lon: -4.0314, cotaTop: 530 }
+];
 async function loadSpots() {
   try {
     const res = await fetch("data/miradores.json");
@@ -835,6 +876,7 @@ async function loadSpots() {
       PLACES[id].spots = list.map(s => Object.assign({ bonus: 0, note: "", verificar: [] }, s, { high: typeof s.high === "boolean" ? s.high : s.alt >= PLACES[id].lm - 30 }));
     }
     SPOTS = PLACE.spots;
+    if (Array.isArray(doc.monumentos) && doc.monumentos.every(m => m && m.name && isFinite(m.lat) && isFinite(m.lon) && isFinite(m.cotaTop))) MONUMENTS = doc.monumentos;
   } catch (e) { /* respaldo embebido */ }
 }
 
@@ -1268,6 +1310,7 @@ function paintShot() {
     + `<span class="sgeo"><a href="${mapsLink(sp.spot)}" target="_blank" rel="noopener">Cómo llegar: Google Maps ↗</a> · <a href="${wazeLink(sp.spot)}" target="_blank" rel="noopener">Waze ↗</a></span>`;
 
   paintField(best);
+  paintAlignNote(best);
   const mt = (k, pre) => sd.moon[k] == null ? "" : ` · ${pre} ${clock(sd.moon[k])}`;
   $("s-sun").textContent = `Ese día: orto ${sd.sun.orto ? clock(sd.sun.orto) : "—"}`
     + (sd.sun.azulIni ? ` · hora azul desde ${clock(sd.sun.azulIni)}` : "")
@@ -1275,6 +1318,124 @@ function paintShot() {
     + (sd.sun.ocaso ? ` · ocaso ${clock(sd.sun.ocaso)}` : "")
     + mt("sale", "luna sale a las") + mt("pone", "se pone a las");
 }
+
+/* ---------- alineaciones del sol y la luna con los monumentos ----------
+   Para cada día se muestrea la trayectoria de cada astro cada 4 min; para cada par mirador–monumento
+   se busca el cruce de la altura aparente del monumento y se compara el azimut con el de la visual. */
+const bearingTo = (la1, lo1, la2, lo2) => {
+  const p1 = la1 * RAD, p2 = la2 * RAD, dl = (lo2 - lo1) * RAD;
+  return (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / RAD + 360) % 360;
+};
+let ALIGN = null;   // { key, events: [...] }
+function computeAlignments() {
+  const key = PLACE.id + "|" + madridNowKey().slice(0, 10);
+  if (ALIGN && ALIGN.key === key) return ALIGN;
+  const pairs = [];
+  if (PLACE.id === "toledo") SPOTS.forEach((sp, mi) => MONUMENTS.forEach((mo, qi) => {
+    const dist = kmBetween(sp.lat, sp.lon, mo.lat, mo.lon) * 1000;
+    const eps = Math.atan2(mo.cotaTop - sp.alt, dist) / RAD;           // altura aparente del monumento visto desde el mirador
+    pairs.push({ mi, qi, az: bearingTo(sp.lat, sp.lon, mo.lat, mo.lon), eps, dist });
+  }));
+  const events = [], tol = CONFIG.alignTolDeg;
+  let iso = madridNowKey().slice(0, 10);
+  const bodies = [["sol", sunPos, -0.57], ["luna", moonPos, -0.57 + 0.95]];
+  for (let n = 0; n < CONFIG.alignDays && pairs.length; n++, iso = nextDay(iso)) {
+    const t0 = utcOf(iso + "T00:00");
+    for (const [body, posFn, off] of bodies) {
+      const alt = [], az = [];
+      for (let k = 0; k <= 360; k++) { const p = posFn(t0 + k * 240000); alt.push(p.alt); az.push(p.az); }
+      for (const pr of pairs) {
+        const L = pr.eps + off;
+        for (let k = 1; k <= 360; k++) {
+          const up = alt[k - 1] < L && alt[k] >= L, down = alt[k - 1] > L && alt[k] <= L;
+          if (!up && !down) continue;
+          const f = (L - alt[k - 1]) / (alt[k] - alt[k - 1]);
+          let d = az[k] - az[k - 1]; if (d > 180) d -= 360; if (d < -180) d += 360;
+          const a = (az[k - 1] + d * f + 360) % 360, gap = angleGap(a, pr.az);
+          if (gap > tol) continue;
+          const ms = t0 + (k - 1 + f) * 240000;
+          events.push({ iso, body, kind: up ? "sale" : "se pone", mi: pr.mi, qi: pr.qi, gap, ms, az: a, frac: body === "luna" ? moonLight(ms).frac : null });
+        }
+      }
+    }
+  }
+  ALIGN = { key, events };
+  return ALIGN;
+}
+/* Fila de la previsión que corresponde a un instante, si cae dentro de los 7 días cargados. */
+function rowAtMs(ms) {
+  const k = new Date(ms + tzOffsetMs(ms)).toISOString().slice(0, 13);
+  return ROWS.find(r => r && r.t.slice(0, 13) === k) || null;
+}
+const hitOf = e => { const r = rowAtMs(e.ms); return r && (r.photo >= 40 || r.p >= 55) ? r : null; };
+const alignName = e => `${e.body === "sol" ? "Sol" : "Luna"} ${e.kind} detrás de ${MONUMENTS[e.qi].name}, desde ${SPOTS[e.mi].name}`;
+
+function alignFiltered() {
+  const sel = $("al-spot").value, which = $("al-body").value;
+  return computeAlignments().events.filter(e =>
+    (sel === "" || String(e.mi) === sel) && (which === "both" || e.body === which) && (e.body === "sol" || e.frac >= CONFIG.moonMinFrac));
+}
+function paintAlign() {
+  if (PLACE.id !== "toledo") {
+    $("align-warn").textContent = "Las alineaciones solo están configuradas para Toledo (Catedral, Alcázar y San Juan de los Reyes).";
+    $("align-cal").innerHTML = ""; $("align-list").innerHTML = ""; return;
+  }
+  $("align-warn").textContent = "";
+  $("al-tol").textContent = String(CONFIG.alignTolDeg).replace(".", ",");
+  const evs = alignFiltered();
+  /* Calendario: 12 meses desde hoy; el día lleva el color del astro que se alinea. */
+  const byDay = new Map();
+  for (const e of evs) { const o = byDay.get(e.iso) || { sol: false, luna: false, hit: false }; o[e.body] = true; if (hitOf(e)) o.hit = true; byDay.set(e.iso, o); }
+  let [y, m] = madridNowKey().slice(0, 7).split("-").map(Number), html = "";
+  for (let i = 0; i < 12; i++, m++) {
+    if (m > 12) { m = 1; y++; }
+    const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    let cells = "<span></span>".repeat(first);
+    for (let d = 1; d <= nd; d++) {
+      const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`, o = byDay.get(iso);
+      cells += `<span class="al-d${o ? " " + (o.sol && o.luna ? "both" : o.sol ? "sol" : "luna") + (o.hit ? " hit" : "") : ""}"${o ? ` title="${iso}: alineación${o.hit ? " con ventana de niebla" : ""}"` : ""}>${d}</span>`;
+    }
+    html += `<div class="al-m"><b>${esc(labelDay(`${y}-${String(m).padStart(2, "0")}-01`, { month: "long", year: "numeric" }))}</b><div class="al-g">${cells}</div></div>`;
+  }
+  $("align-cal").innerHTML = html;
+  /* Lista: se agrupan los días consecutivos de cada combinación en un solo episodio y se destaca el mejor. */
+  const groups = new Map();
+  for (const e of evs) { const k = [e.body, e.kind, e.mi, e.qi].join("|"); (groups.get(k) || groups.set(k, []).get(k)).push(e); }
+  const eps = [];
+  for (const arr of groups.values()) {
+    arr.sort((a, b) => a.ms - b.ms);
+    let cur = [arr[0]];
+    for (const e of arr.slice(1)) { if (e.ms - cur[cur.length - 1].ms < 3 * 86400000) cur.push(e); else { eps.push(cur); cur = [e]; } }
+    eps.push(cur);
+  }
+  eps.sort((a, b) => a[0].ms - b[0].ms);
+  $("align-list").innerHTML = eps.length ? eps.map(ep => {
+    const best = ep.reduce((a, b) => (b.gap < a.gap ? b : a)), hit = ep.map(hitOf).find(Boolean);
+    const rng = ep.length > 1 ? `${labelDay(ep[0].iso)} – ${labelDay(ep[ep.length - 1].iso)}` : labelDay(ep[0].iso);
+    return `<div class="al-ev${hit ? " hit" : ""}"><b>${esc(alignName(best))}</b><br>${esc(rng)} · mejor día ${esc(labelDay(best.iso))} a las ${clock(best.ms)} (±${num(best.gap)}°)`
+      + (best.frac != null ? ` · luna ${Math.round(best.frac * 100)} %` : "")
+      + (hit ? ` · <b>coincide con una ventana de niebla prevista</b>` : "") + `</div>`;
+  }).join("") : `<p class="muted">Ninguna alineación en este filtro.</p>`;
+}
+/* Aviso junto a la mejor ventana: ¿hay una alineación ese mismo amanecer o atardecer? */
+function paintAlignNote(best) {
+  const el = $("s-align");
+  if (PLACE.id !== "toledo" || !best) { el.hidden = true; return; }
+  const lo = best.from.ms - 2 * 3600000, hi = best.to.ms + 4 * 3600000;
+  const hits = computeAlignments().events.filter(e => e.ms >= lo && e.ms <= hi && (e.body === "sol" || e.frac >= CONFIG.moonMinFrac));
+  if (!hits.length) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = "<b>Alineación en esta ventana:</b> " + hits.map(e => `${esc(alignName(e))} a las ${clock(e.ms)} (±${num(e.gap)}°)`).join("; ") + ".";
+}
+$("align-go").addEventListener("click", () => {
+  $("al-spot").innerHTML = `<option value="">Todos</option>` + SPOTS.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join("");
+  $("align-body").hidden = false;
+  $("align-go").textContent = "Recalcular";
+  ALIGN = null;
+  paintAlign();
+});
+$("al-spot").addEventListener("change", paintAlign);
+$("al-body").addEventListener("change", paintAlign);
 
 /* ---------- bitácora ----------
    Entradas en localStorage: { id, fecha (de la madrugada), lugar, mirador, hubo, nota, comentario,

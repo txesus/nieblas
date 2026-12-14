@@ -1,6 +1,6 @@
 {
  "version": 1,
- "nota": "Fuente de verdad de los miradores. Los campos en null y los listados en 'verificar' están pendientes de comprobar sobre el terreno; mejorLuz se ha deducido solo del rumbo. Cotas de Burujón: EU-DEM 25 m. minutosCoche/minutosAPie: desde el aparcamiento previsto, a rellenar.",
+ "nota": "Fuente de verdad de los miradores. Los campos en null y los listados en 'verificar' están pendientes de comprobar sobre el terreno; mejorLuz se ha deducido solo del rumbo. Cotas de Burujón: EU-DEM 25 m. minutosCoche/minutosAPie: desde el aparcamiento previsto, a rellenar. monumentos: coordenadas y cotaTop (cota de la parte más alta visible, m s.n.m.) son estimaciones sin verificar; solo afectan a las alineaciones (F3).",
  "lugares": {
   "toledo": [
    {
@@ -326,5 +326,43 @@
     ]
    }
   ]
- }
+ },
+ "monumentos": [
+  {
+   "id": "catedral",
+   "name": "Catedral",
+   "lat": 39.8574,
+   "lon": -4.0243,
+   "cotaTop": 620,
+   "verificar": [
+    "lat",
+    "lon",
+    "cotaTop"
+   ]
+  },
+  {
+   "id": "alcazar",
+   "name": "Alcázar",
+   "lat": 39.8584,
+   "lon": -4.0206,
+   "cotaTop": 600,
+   "verificar": [
+    "lat",
+    "lon",
+    "cotaTop"
+   ]
+  },
+  {
+   "id": "san-juan",
+   "name": "San Juan de los Reyes",
+   "lat": 39.8559,
+   "lon": -4.0314,
+   "cotaTop": 530,
+   "verificar": [
+    "lat",
+    "lon",
+    "cotaTop"
+   ]
+  }
+ ]
 }
