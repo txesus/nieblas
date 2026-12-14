@@ -54,6 +54,20 @@ jobs:
         continue-on-error: true
         run: python3 scripts/backtest.py --data _data --days 30 --out _data/backtest.json
 
+      # Aviso por Telegram si la próxima madrugada supera el umbral de foto. Sin los secrets TELEGRAM_BOT_TOKEN
+      # y TELEGRAM_CHAT_ID no envía nada. Umbral, cambio mínimo y lugares: variables del repositorio
+      # ALERT_THRESHOLD (70), ALERT_DELTA (15) y ALERT_PLACES (toledo). alerts.json evita los duplicados.
+      - name: Avisos
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_THRESHOLD: ${{ vars.ALERT_THRESHOLD }}
+          ALERT_DELTA: ${{ vars.ALERT_DELTA }}
+          ALERT_PLACES: ${{ vars.ALERT_PLACES }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: node scripts/notify.mjs --data _data
+
       - name: Publicar en la rama data
         run: |
           cd _data
