@@ -297,9 +297,13 @@ details li { margin-bottom: 5px; }
 
   <header class="top">
     <div>
-      <p class="eyebrow">39.863 N · 4.027 O · 529 m · vega del Tajo</p>
-      <h1>Niebla en Toledo</h1>
-      <p class="sub">Probabilidad horaria de niebla a 7 días, cruzando cuatro modelos meteorológicos con la física de la niebla de radiación del valle — y cuándo esa niebla coincide con luz para fotografiarla.</p>
+      <p class="eyebrow" id="eyebrow">39.863 N · 4.027 O · 529 m · vega del Tajo</p>
+      <h1 id="h1">Niebla en Toledo</h1>
+      <div class="seg" id="place-seg" role="group" aria-label="Lugar de la previsión" style="margin:8px 0 10px">
+        <button type="button" data-place="toledo" aria-pressed="true">Toledo</button>
+        <button type="button" data-place="burujon" aria-pressed="false">Barrancas de Burujón</button>
+      </div>
+      <p class="sub" id="sub">Probabilidad horaria de niebla a 7 días, cruzando cuatro modelos meteorológicos con la física de la niebla de radiación del valle — y cuándo esa niebla coincide con luz para fotografiarla.</p>
     </div>
     <div class="head-side">
       <p id="stamp">cargando…</p>
@@ -342,7 +346,7 @@ details li { margin-bottom: 5px; }
   <section class="card" id="map-card" hidden>
     <header>
       <div>
-        <h2>Mapa de niebla de Toledo</h2>
+        <h2 id="map-title">Mapa de niebla de Toledo</h2>
         <p>La niebla cubre las celdas por debajo del techo del banco; los puntos son los miradores, coloreados por probabilidad.</p>
       </div>
     </header>
@@ -351,7 +355,7 @@ details li { margin-bottom: 5px; }
       <input id="fogmap-hour" type="range" min="0" max="167" step="1" value="0">
       <output id="fogmap-out" aria-live="polite">—</output>
     </div>
-    <div id="fogmap" role="application" aria-label="Mapa interactivo de la niebla en Toledo"></div>
+    <div id="fogmap" role="application" aria-label="Mapa interactivo de la niebla"></div>
     <p id="fogmap-note">—</p>
   </section>
 
@@ -516,7 +520,9 @@ details li { margin-bottom: 5px; }
 <script>
 "use strict";
 
-const LAT = 39.8628, LON = -4.0273, TZ = "Europe/Madrid";
+let LAT = 39.8628, LON = -4.0273;
+let RIVER = 450, CASCO = 529, MIRADOR = 620;   // cauce, referencia (casco / borde del cortado) y miradores altos: cambian con el lugar
+const TZ = "Europe/Madrid";
 const CAM_ID = 1736;
 const CAM_IMG = "https://embed.skylinewebcams.com/img/" + CAM_ID + ".jpg";
 
@@ -679,7 +685,7 @@ function sunDay(dayIso) {
 
 /* ---------- miradores ----------
    bearing = hacia dónde se mira para encuadrar el casco; alto = por encima del banco. */
-const SPOTS = [
+const SPOTS_TOLEDO = [
   { name: "Mirador del Valle",   lat: 39.8534, lon: -4.0129, alt: 620, bearing: 309, high: true, bonus: .12,
     note: "la panorámica completa del casco sobre el Torno del Tajo" },
   { name: "Ermita del Valle",    lat: 39.8566, lon: -4.0101, alt: 600, bearing: 281, high: true, bonus: 0,
@@ -693,6 +699,46 @@ const SPOTS = [
   { name: "Puente de San Martín",lat: 39.8578, lon: -4.0372, alt: 450, bearing:  95, high: false, bonus: .08,
     note: "el meandro donde el banco se asienta primero, con los arcos entrando en la bruma" }
 ];
+
+/* Barrancas de Burujón: cortado de unos 95 m sobre el Tajo, a ~23 km de Toledo. Cotas de EU-DEM 25 m;
+   los rumbos miran hacia el valle y son una estimación. high = borde del cortado; el resto, el valle. */
+const SPOTS_BURUJON = [
+  { name: "Mirador del Cambrón",        lat: 39.8686, lon: -4.2915, alt: 514, bearing: 171, high: true, bonus: .08,
+    note: "sobre el cortado que mira al Tajo, con la niebla llenando el valle a sus pies" },
+  { name: "Mirador de los Enebros",     lat: 39.8628, lon: -4.2950, alt: 508, bearing: 165, high: true, bonus: .03,
+    note: "el mismo cortado, más al sur: encuadra el meandro de frente" },
+  { name: "Cerro nordeste (560 m)",     lat: 39.8817, lon: -4.2744, alt: 560, bearing: 225, high: true, bonus: 0,
+    note: "el punto más alto de la zona: toda la hoz desde arriba, con perspectiva larga" },
+  { name: "Orilla del Tajo (pie del cortado)", lat: 39.8517, lon: -4.2894, alt: 419, bearing: 350, high: false, bonus: .05,
+    note: "a pie de río, dentro de la niebla, con el cortado emergiendo sobre el banco" }
+];
+/* ---------- lugares ----------
+   Cada lugar trae su punto de previsión, su relieve de referencia y sus textos. rim: el motivo es un
+   cortado visto desde arriba (la niebla debajo del borde es lo que se busca), no una ciudad que emerge. */
+const PLACES = {
+  toledo: {
+    id: "toledo", name: "Toledo", lat: 39.8628, lon: -4.0273, river: 450, lm: 529, mirador: 620, rim: false,
+    eyebrow: "39.863 N · 4.027 O · 529 m · vega del Tajo", camera: true, spots: SPOTS_TOLEDO,
+    grid: "toledo", zoom: 14, lmName: "casco", at: "la ciudad",
+    dentro: "Ciudad dentro de la niebla", sub: "Probabilidad horaria de niebla a 7 días, cruzando cuatro modelos meteorológicos con la física de la niebla de radiación del valle — y cuándo esa niebla coincide con luz para fotografiarla."
+  },
+  burujon: {
+    id: "burujon", name: "Barrancas de Burujón", lat: 39.8686, lon: -4.2915, river: 420, elevRef: 437, lm: 514, mirador: 560, rim: true,
+    eyebrow: "39.869 N · 4.292 O · 514 m · barrancas del Tajo", camera: false, spots: SPOTS_BURUJON,
+    grid: "burujon", zoom: 15, lmName: "borde del cortado", at: "el cortado",
+    dentro: "Cortado dentro de la niebla", sub: "Probabilidad horaria de niebla a 7 días en las Barrancas de Burujón, a unos 23 km de Toledo, con la misma física de la niebla de radiación del valle del Tajo — y cuándo coincide con luz para fotografiarla desde el cortado."
+  }
+};
+const LS_PLACE = "niebla-toledo:lugar";
+let PLACE = PLACES.toledo, SPOTS = SPOTS_TOLEDO;
+function applyPlace(id) {
+  PLACE = PLACES[id] || PLACES.toledo;
+  LAT = PLACE.lat; LON = PLACE.lon; SPOTS = PLACE.spots;
+  RIVER = PLACE.river; CASCO = PLACE.lm; MIRADOR = PLACE.mirador;
+  SUNDAY.clear();
+}
+try { applyPlace(localStorage.getItem(LS_PLACE)); } catch (e) { applyPlace("toledo"); }
+
 const angleGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 function lightDir(gap) {
   if (gap >= 130) return { t: "sol a la espalda", why: "la ciudad se ilumina de frente, con el banco encendido en primer plano" };
@@ -702,7 +748,7 @@ function lightDir(gap) {
 
 /* ---------- descarga ---------- */
 /* 8 días para que la séptima madrugada llegue completa; el gráfico se queda en 168 h. */
-const BASE = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&timezone=${encodeURIComponent(TZ)}&forecast_days=8&past_days=1`;
+const baseUrl = () => `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&timezone=${encodeURIComponent(TZ)}&forecast_days=8&past_days=1`;
 
 /* Caché de la última respuesta buena: si Open-Meteo corta por límite de peticiones (429) o
    no responde, se usa la copia guardada (hasta 12 h) en lugar de dejar la página vacía. */
@@ -747,14 +793,14 @@ async function getJson(url) {
 async function fetchMain() {
   let last = null;
   for (const extra of EXTRA_TRY) {
-    try { return await getJson(`${BASE}&models=best_match&hourly=${CORE.concat(extra).join(",")}`); }
+    try { return await getJson(`${baseUrl()}&models=best_match&hourly=${CORE.concat(extra).join(",")}`); }
     catch (e) { last = e; }
   }
   throw last || new Error("no se pudo contactar con Open-Meteo");
 }
 function fetchEnsemble() {
   const vars = ["temperature_2m","relative_humidity_2m","dew_point_2m","precipitation","weather_code","cloud_cover_low","wind_speed_10m","wind_gusts_10m","pressure_msl","visibility"];
-  return getJson(`${BASE}&models=${ENS.map(m => m.id).join(",")}&hourly=${vars.join(",")}`).catch(() => null);
+  return getJson(`${baseUrl()}&models=${ENS.map(m => m.id).join(",")}&hourly=${vars.join(",")}`).catch(() => null);
 }
 
 /* ---------- cálculo ---------- */
@@ -839,7 +885,6 @@ function buildSeries(h, sfx) {
    Cuatro factores multiplicativos: niebla, luz, cielo limpio por encima y techo del banco.
    Multiplicativos a propósito: si falla uno solo, no hay foto, por muy buena que esté la niebla. */
 let ELEV = 467;                       // cota del modelo; la API la devuelve y es casi la del cauce
-const RIVER = 450, CASCO = 529, MIRADOR = 620;
 
 function lightScore(alt, moonBoost) {
   if (alt >= -0.833) return alt <= 6 ? 1 : clamp(1 - 0.7 * ramp(alt, 6, 30), 0.3, 1);
@@ -873,6 +918,7 @@ function seaScore(top, inv) {
   const invF = inv == null ? 0.6 : clamp(ramp(inv, 0.5, 4));
   let hF = 0.6;
   if (top != null) {
+    top -= CASCO - 529;                       // umbrales calibrados con el casco de Toledo (529 m)
     hF = top < 500 ? 0.30 + 0.70 * ramp(top, 468, 500)
        : top <= 580 ? 1
        : 1 - 0.88 * ramp(top, 580, 700);
@@ -890,14 +936,18 @@ function seaKind(r) {
     return { t: "Bruma plana, sin inversión", s: "Sin una capa cálida que la tape, la niebla se queda deshilachada y sin relieve." };
   if (r.top == null)
     return { t: "Niebla sin techo estimado", s: "Falta la altura de la capa límite para saber si el casco quedará por encima o por debajo." };
-  const top = Math.round(r.top);
-  if (top > 660)
-    return { t: "Ciudad dentro de la niebla", s: `Techo hacia los ${top} m: también los miradores quedan dentro. Toma de inmersión, a pie de río.` };
-  if (top >= 620)
-    return { t: "Banco alto, casco al límite", s: `Techo hacia los ${top} m: el casco (${CASCO} m) queda dentro y solo los miradores altos asoman.` };
-  if (top >= 500)
-    return { t: "Mar de nieblas: casco emergido", s: `Techo hacia los ${top} m, con el casco a ${CASCO} m: la ciudad flota sobre el banco.` };
-  return { t: "Niebla en el cauce", s: `Techo hacia los ${top} m: el banco se queda en el río, por debajo del casco. Vale para los puentes, no para la panorámica.` };
+  const top = Math.round(r.top), lm = PLACE.lmName;
+  if (top > MIRADOR + 40)
+    return { t: PLACE.dentro, s: `Techo hacia los ${top} m: también los miradores quedan dentro. Toma de inmersión, a pie de río.` };
+  if (top >= MIRADOR)
+    return { t: `Banco alto, ${lm} al límite`, s: `Techo hacia los ${top} m: el ${lm} (${CASCO} m) queda dentro y solo los miradores altos asoman.` };
+  if (top >= CASCO - 29)
+    return { t: PLACE.rim ? "Mar de nieblas bajo el cortado" : "Mar de nieblas: casco emergido",
+             s: PLACE.rim ? `Techo hacia los ${top} m, con el borde a ${CASCO} m: la niebla llena la hoz y el cortado asoma sobre ella.`
+                          : `Techo hacia los ${top} m, con el casco a ${CASCO} m: la ciudad flota sobre el banco.` };
+  return { t: PLACE.rim ? "Niebla en el fondo del valle" : "Niebla en el cauce",
+           s: PLACE.rim ? `Techo hacia los ${top} m: el banco se queda en el río, muy por debajo del borde. Vale desde arriba, con la hoz llena de niebla.`
+                        : `Techo hacia los ${top} m: el banco se queda en el río, por debajo del casco. Vale para los puentes, no para la panorámica.` };
 }
 function photoOf(r) {
   const fogF = clamp(ramp(r.p / 100, 0.18, 0.80));
@@ -938,9 +988,11 @@ function enrichPhoto(rows) {
    entre «luz lateral» y «sol a la espalda» la elección ya es del fotógrafo. */
 const NO_DIR = { t: "sin luz direccional", why: "sin sol ni luna sobre el horizonte, la única referencia es la luz urbana del casco" };
 function pickSpot(r) {
-  const buried = hasInv(r) && r.top != null && r.top > 660;
-  const shallow = hasInv(r) && r.top != null && r.top < 500 && r.p >= 22;
-  const pool = SPOTS.filter(s => s.high === !(buried || shallow));
+  const buried = hasInv(r) && r.top != null && r.top > MIRADOR + 40;
+  const shallow = hasInv(r) && r.top != null && r.top < CASCO - 29 && r.p >= 22;
+  /* En una ciudad, con el banco bajo se fotografía desde los puentes; en un cortado, desde arriba. */
+  const wantHigh = PLACE.rim ? !buried : !(buried || shallow);
+  const pool = SPOTS.filter(s => s.high === wantHigh);
   const dark = r.sunAlt < -6;
   const az = dark ? (r.moonAlt > 2 ? r.moonAz : null) : r.sunAz;
 
@@ -949,7 +1001,7 @@ function pickSpot(r) {
     /* Luz lateral primero (es la que dibuja las capas), luego el sol a la espalda. */
     let sc = gap == null ? 0.5 : gap >= 50 && gap < 130 ? 1 : gap >= 130 ? 0.86 : 0.62;
     sc += s.bonus;
-    if (!buried && !shallow && r.top != null && r.top >= 520) sc += 0.08;  // banco profundo: mejor desde arriba
+    if (!buried && !shallow && r.top != null && r.top >= CASCO - 9) sc += 0.08;  // banco profundo: mejor desde arriba
     return { spot: s, gap, sc, dir: gap == null ? NO_DIR : lightDir(gap) };
   }).sort((a, b) => b.sc - a.sc);
 
@@ -1069,7 +1121,7 @@ function paintShot() {
     ["Luz", r.lightName, `sol a ${num(r.sunAlt)}°`],
     ["Techo del banco", topTxt(r),
       !hasInv(r) ? "la capa límite no es un techo" : r.top == null ? "sin capa límite"
-        : r.top < CASCO ? `${CASCO - Math.round(r.top)} m por debajo del casco` : `${Math.round(r.top) - CASCO} m por encima del casco`],
+        : r.top < CASCO ? `${CASCO - Math.round(r.top)} m por debajo del ${PLACE.lmName}` : `${Math.round(r.top) - CASCO} m por encima del ${PLACE.lmName}`],
     ["Inversión", r.inv == null ? "n/d" : num(r.inv) + " °C", "925 hPa menos superficie"],
     ["Cielo por encima", Math.round(0.65 * (r.cMid ?? 0) + 0.35 * (r.cHigh ?? 0)) + " % tapado", `media ${Math.round(r.cMid ?? 0)} % · alta ${Math.round(r.cHigh ?? 0)} %`],
     ["Luna", Math.round(r.moonFrac * 100) + " %", moonName(r.moonPhase) + (r.moonAlt > 2 ? `, a ${num(r.moonAlt, 0)}°` : ", bajo el horizonte")]
@@ -1246,7 +1298,7 @@ function paintFactors() {
     bar("Techo del banco", topTxt(r), r.sea,
       !hasInv(r) ? "Sin inversión no hay techo: ese número es la capa de mezcla diurna"
         : r.top == null ? "Sin capa límite para estimarlo"
-        : `Cauce ${RIVER} m · casco ${CASCO} m · miradores ${MIRADOR} m`),
+        : `Cauce ${RIVER} m · ${PLACE.lmName} ${CASCO} m · miradores ${MIRADOR} m`),
     bar("Inversión térmica", r.inv == null ? "—" : num(r.inv) + " °C", r.inv == null ? 0.5 : clamp(ramp(r.inv, 0.5, 4)),
       "925 hPa menos superficie: positiva es aire cálido tapando el valle"),
     bar("Puntuación de foto", r.photo + " / 100", r.photo / 100, esc(kind.t))
@@ -1269,14 +1321,41 @@ function paintFactors() {
 /* ---------- mapa de niebla (Leaflet) ----------
    Rejilla de celdas con su cota (API de elevación de Open-Meteo). Con inversión, la niebla
    llena todo lo que queda por debajo del techo del banco; sin inversión, solo el fondo del valle. */
-const FM_ELEV = [620,629,632,620,623,624,646,667,608,580,580,607,624,623,610,603,614,596,573,592,610,623,631,622,607,615,611,606,611,620,639,637,617,587,569,595,611,615,611,594,594,593,570,578,598,617,606,610,602,597,595,585,598,621,632,617,614,586,547,586,593,601,598,582,579,582,583,561,593,599,591,592,596,576,579,578,601,600,598,596,586,551,533,558,581,582,600,569,563,581,536,562,586,586,567,563,592,593,555,573,570,583,582,574,550,521,517,533,566,552,577,546,551,560,534,567,560,559,554,546,582,557,530,542,551,559,565,550,538,490,461,448,449,493,488,561,514,513,537,531,536,549,536,530,541,531,531,530,536,547,547,538,513,501,446,523,500,449,523,522,517,498,501,504,505,514,509,509,516,512,498,477,523,528,520,507,480,444,516,544,531,513,518,510,507,484,477,490,495,498,492,503,477,464,472,473,468,471,469,464,448,447,471,503,511,476,491,474,479,470,466,467,467,472,481,483,440,442,445,454,455,456,456,440,448,447,453,474,478,454,454,455,453,457,457,454,456,458,465,468,439,443,443,445,450,448,446,444,445,449,459,468,491,468,452,455,452,456,455,455,455,456,455,456,438,441,444,444,444,445,445,445,445,452,464,468,493,479,463,454,456,454,455,456,455,456,457,457,454,440,444,444,444,444,441,440,459,468,471,493,501,472,481,479,472,466,456,452,456,452,456,453,471,450,439,439,439,443,440,443,464,483,492,505,501,490,511,498,490,491,478,456,456,458,455,454,477,483,460,451,451,450,459,479,480,492,511,518,500,507,516,509,509,506,501,476,460,475,471,462,489,504,492,500,483,466,491,498,505,510,510,530,509,501,515,534,529,516,514,498,472,487,486,471,505,500,518,515,486,484,506,509,517,509,527,531,517,508,534,541,550,538,526,499,493,519,496,482,507,522,527,529,487,494,523,518,524,530,545,564,525,512,553,571,570,567,544,518,512,527,502,502];
-const FM = { map: null, cells: [], layer: null, spots: [], ready: false, grid: null };
-const FM_LAT0 = 39.8350, FM_LAT1 = 39.8900, FM_LON0 = -4.0750, FM_LON1 = -3.9750, FM_NY = 18, FM_NX = 24;
+/* Rejillas de relieve (EU-DEM 25 m vía OpenTopoData), incrustadas: son fijas y así no se gasta cuota
+   de Open-Meteo, que corta por IP. Cota en metros, fila a fila de sur a norte. */
+const FM_GRIDS = [
+  { id: "toledo",
+    lat0: 39.8350, lat1: 39.8900, lon0: -4.0750, lon1: -3.9750, ny: 18, nx: 24, z: [620,629,632,620,623,624,646,667,608,580,580,607,624,623,610,603,614,596,573,592,610,623,631,622,607,615,611,606,611,620,639,637,617,587,569,595,611,615,611,594,594,593,570,578,598,617,606,610,602,597,595,585,598,621,632,617,614,586,547,586,593,601,598,582,579,582,583,561,593,599,591,592,596,576,579,578,601,600,598,596,586,551,533,558,581,582,600,569,563,581,536,562,586,586,567,563,592,593,555,573,570,583,582,574,550,521,517,533,566,552,577,546,551,560,534,567,560,559,554,546,582,557,530,542,551,559,565,550,538,490,461,448,449,493,488,561,514,513,537,531,536,549,536,530,541,531,531,530,536,547,547,538,513,501,446,523,500,449,523,522,517,498,501,504,505,514,509,509,516,512,498,477,523,528,520,507,480,444,516,544,531,513,518,510,507,484,477,490,495,498,492,503,477,464,472,473,468,471,469,464,448,447,471,503,511,476,491,474,479,470,466,467,467,472,481,483,440,442,445,454,455,456,456,440,448,447,453,474,478,454,454,455,453,457,457,454,456,458,465,468,439,443,443,445,450,448,446,444,445,449,459,468,491,468,452,455,452,456,455,455,455,456,455,456,438,441,444,444,444,445,445,445,445,452,464,468,493,479,463,454,456,454,455,456,455,456,457,457,454,440,444,444,444,444,441,440,459,468,471,493,501,472,481,479,472,466,456,452,456,452,456,453,471,450,439,439,439,443,440,443,464,483,492,505,501,490,511,498,490,491,478,456,456,458,455,454,477,483,460,451,451,450,459,479,480,492,511,518,500,507,516,509,509,506,501,476,460,475,471,462,489,504,492,500,483,466,491,498,505,510,510,530,509,501,515,534,529,516,514,498,472,487,486,471,505,500,518,515,486,484,506,509,517,509,527,531,517,508,534,541,550,538,526,499,493,519,496,482,507,522,527,529,487,494,523,518,524,530,545,564,525,512,553,571,570,567,544,518,512,527,502,502] },
+  { id: "burujon",
+    lat0: 39.8500, lat1: 39.8900, lon0: -4.3250, lon1: -4.2650, ny: 12, nx: 16, z: [472,466,463,462,440,437,457,468,432,419,421,425,428,427,419,451,482,479,470,470,445,442,463,476,451,419,419,419,424,419,432,457,504,494,480,466,450,456,485,492,473,419,419,419,425,419,438,469,512,500,497,473,451,471,495,515,472,419,419,419,419,421,462,475,518,507,495,487,458,469,490,505,499,419,419,419,419,436,458,503,515,497,492,485,475,459,489,507,518,419,419,419,438,462,512,511,521,510,493,497,483,466,475,502,509,527,517,518,464,506,524,505,512,504,489,480,480,472,474,487,503,512,524,532,545,546,525,529,513,497,492,510,503,482,473,498,500,518,537,543,557,557,540,555,502,491,513,513,500,484,480,498,515,512,520,534,547,560,554,549,498,500,509,508,493,488,483,504,519,530,541,549,554,554,542,536,517,506,515,502,506,497,482,496,508,526,537,545,552,549,539,529] }
+];
+const FM = { map: null, cells: [], layer: null, spots: [], ready: false, place: null };
 
-async function fogMapInit() {
+/* La rejilla y los miradores del mapa son los del lugar activo; el resto de lugares no se dibuja,
+   porque la niebla que se pinta sale de la previsión del lugar que se está mirando. */
+function fogMapSetPlace() {
+  if (!FM.map) return;
+  FM.spots.forEach(({ m }) => m.remove());
+  FM.spots = [];
+  SPOTS.forEach(sp => {
+    const m = L.circleMarker([sp.lat, sp.lon], { radius: 8, weight: 2, color: "#0d1013", fillOpacity: 1 }).addTo(FM.map);
+    m.bindTooltip("", { direction: "top" });
+    FM.spots.push({ sp, m });
+  });
+  const g = FM_GRIDS.find(x => x.id === PLACE.grid);
+  const dy = (g.lat1 - g.lat0) / g.ny, dx = (g.lon1 - g.lon0) / g.nx;
+  FM.cells = g.z.map((z, k) => {
+    const j = Math.floor(k / g.nx), i = k % g.nx;
+    return { z, b: [[g.lat0 + dy * j, g.lon0 + dx * i], [g.lat0 + dy * (j + 1), g.lon0 + dx * (i + 1)]] };
+  });
+  FM.map.setView([LAT, LON], PLACE.zoom, { animate: false });
+  FM.place = PLACE.id;
+}
+
+function fogMapInit() {
   if (FM.ready || typeof L === "undefined") return;
   FM.ready = true;
-  FM.map = L.map("fogmap", { scrollWheelZoom: false }).setView([LAT, LON], 14);
+  FM.map = L.map("fogmap", { scrollWheelZoom: false }).setView([LAT, LON], PLACE.zoom);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, className: "fm-tiles",
     attribution: "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>"
@@ -1284,18 +1363,7 @@ async function fogMapInit() {
   FM.map.createPane("fog");
   FM.map.getPane("fog").style.zIndex = 350;      // sobre los tiles, bajo los miradores
   FM.layer = L.layerGroup().addTo(FM.map);
-  SPOTS.forEach(sp => {
-    const m = L.circleMarker([sp.lat, sp.lon], { radius: 8, weight: 2, color: "#0d1013", fillOpacity: 1 }).addTo(FM.map);
-    m.bindTooltip("", { direction: "top" });
-    FM.spots.push({ sp, m });
-  });
-  const dy = (FM_LAT1 - FM_LAT0) / FM_NY, dx = (FM_LON1 - FM_LON0) / FM_NX;
-  /* Cota de cada celda (EU-DEM 25 m, vía OpenTopoData), incrustada: la rejilla es fija y así no
-     se gasta cuota de Open-Meteo, que corta por IP. */
-  FM.cells = FM_ELEV.map((z, k) => {
-    const j = Math.floor(k / FM_NX), i = k % FM_NX;
-    return { z, b: [[FM_LAT0 + dy * j, FM_LON0 + dx * i], [FM_LAT0 + dy * (j + 1), FM_LON0 + dx * (i + 1)]] };
-  });
+  fogMapSetPlace();
   paintFogMap();
 }
 
@@ -1311,7 +1379,7 @@ function paintFogMap() {
     if (inv && top != null) {
       /* Más densa en el cauce y más fina hacia el techo del banco. */
       f = c.z <= top ? 0.30 + 0.70 * ramp(top - c.z, 0, 110) : 0.30 * (1 - ramp(c.z, top, top + 25));
-    } else f = 1 - ramp(c.z, 455, 520);           // sin techo: solo el fondo del valle
+    } else f = 1 - ramp(c.z, RIVER + 5, RIVER + 70);   // sin techo: solo el fondo del valle
     const op = 0.92 * Math.min(1, Math.pow(p, 0.7) * 1.2) * f;
     if (op < 0.04) continue;
     covered++;
@@ -1319,7 +1387,7 @@ function paintFogMap() {
   }
   const col = levelOf(r.p).risk;
   FM.spots.forEach(({ sp, m }) => {
-    const inside = inv && top != null ? sp.alt <= top : sp.alt < 480;
+    const inside = inv && top != null ? sp.alt <= top : sp.alt < RIVER + 30;
     m.setStyle({ fillColor: col });
     m.setTooltipContent(`<b>${esc(sp.name)}</b> · ${sp.alt} m<br>${inside ? "dentro del banco" : "por encima del banco"}`);
   });
@@ -1327,7 +1395,7 @@ function paintFogMap() {
   slider.value = String(SEL - START);
   $("fogmap-out").textContent = `${labelDay(dayOf(r.t), { weekday: "short", day: "numeric" })} ${hhmm(r.t)} · ${r.p} %`;
   $("fogmap-note").textContent = `Niebla ${r.p} % (${levelOf(r.p).label.toLowerCase()}) · techo del banco ${topTxt(r)}`
-    + (inv && top != null ? ` · el casco (${CASCO} m) ${top >= CASCO ? "queda dentro" : "asoma por encima"}` : "")
+    + (inv && top != null ? ` · el ${PLACE.lmName} (${CASCO} m) ${top >= CASCO ? "queda dentro" : "asoma por encima"}` : "")
     + (FM.cells.length ? "" : " · sin datos de relieve: solo se colorean los miradores");
 }
 
@@ -1336,7 +1404,8 @@ function fogMapShow() {
   card.hidden = false;
   const max = Math.min(ROWS.length - 1, START + 167) - START;
   $("fogmap-hour").max = String(Math.max(0, max));
-  if (!FM.ready) fogMapInit(); else { FM.map.invalidateSize(); paintFogMap(); }
+  if (!FM.ready) fogMapInit();
+  else { if (FM.place !== PLACE.id) fogMapSetPlace(); FM.map.invalidateSize(); paintFogMap(); }
 }
 $("fogmap-hour").addEventListener("input", ev => {
   let k = START + Number(ev.target.value);
@@ -1401,7 +1470,7 @@ function buildIcs() {
   const useful = WINDOWS.filter(w => w.shotPeak.photo >= 25);
   const list = (useful.length ? useful : WINDOWS).slice().sort((a, b) => a.d < b.d ? -1 : 1);
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "CALSCALE:GREGORIAN", "PRODID:-//Niebla en Toledo//ES",
-                 "X-WR-CALNAME:Niebla en Toledo"];
+                 "X-WR-CALNAME:Niebla en " + PLACE.name];
   for (const w of list) {
     const r = w.shotPeak, kind = seaKind(r), sp = w.spot;
     const start = w.from.ms, end = w.to.ms + 3600000;
@@ -1410,8 +1479,8 @@ function buildIcs() {
       "DTSTAMP:" + icsStamp(Date.now()),
       "DTSTART:" + icsStamp(start),
       "DTEND:" + icsStamp(end),
-      "SUMMARY:" + icsEsc(`Niebla en Toledo · ${r.photo}/100 · ${kind.t}`),
-      "LOCATION:" + icsEsc(sp.spot.name + ", Toledo"),
+      "SUMMARY:" + icsEsc(`Niebla en ${PLACE.name} · ${r.photo}/100 · ${kind.t}`),
+      "LOCATION:" + icsEsc(sp.spot.name + ", " + PLACE.name),
       "GEO:" + sp.spot.lat + ";" + sp.spot.lon,
       "DESCRIPTION:" + icsEsc(
         `Probabilidad de niebla ${w.fogPeak.p} %, máximo a las ${hhmm(w.fogPeak.t)}. ${kind.s} `
@@ -1419,7 +1488,7 @@ function buildIcs() {
         + `Desde ${sp.spot.name} (${sp.spot.alt} m): ${sp.dir.t}, ${sp.dir.why}. `
         + `Estimación orientativa; vuelve a mirar el día antes.`),
       "BEGIN:VALARM", "TRIGGER:-PT45M", "ACTION:DISPLAY",
-      "DESCRIPTION:" + icsEsc("Niebla en Toledo: " + sp.spot.name), "END:VALARM",
+      "DESCRIPTION:" + icsEsc("Niebla en " + PLACE.name + ": " + sp.spot.name), "END:VALARM",
       "END:VEVENT");
   }
   lines.push("END:VCALENDAR");
@@ -1430,7 +1499,7 @@ function downloadIcs() {
   const blob = new Blob([buildIcs()], { type: "text/calendar;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "niebla-toledo.ics";
+  a.download = "niebla-" + PLACE.id + ".ics";
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1627,7 +1696,7 @@ async function loadMetar() {
       const dep = (r.obs.temp != null && r.obs.dewp != null) ? r.obs.temp - r.obs.dewp : null;
       return `<div class="model" style="--risk:${lv.risk}">
         <span class="mname">${esc(r.name)} · ${esc(r.id)}</span>
-        <span class="mres">a ${num(r.km, 0)} km de Toledo</span>
+        <span class="mres">a ${num(r.km, 0)} km de ${esc(PLACE.name)}</span>
         <span class="mval">${esc(txt)}</span>
         <span class="mres">${dep == null ? "" : "T−Td " + num(dep) + " °C · "}${esc(String(r.obs.reportTime || "").slice(11, 16))} UTC</span>
       </div>`;
@@ -1729,8 +1798,13 @@ async function load() {
   $("status").hidden = false;
   $("status").textContent = "Consultando los modelos…";
   try {
+    const placeId = PLACE.id;
     const [main, ens] = await Promise.all([fetchMain(), fetchEnsemble()]);
-    if (typeof main.elevation === "number") ELEV = main.elevation;
+    if (placeId !== PLACE.id) return;          // el usuario cambió de lugar mientras se descargaba
+    /* El techo del banco se mide desde el fondo del valle. En Toledo la cota del modelo (467 m) ya es la
+       del cauce; en Burujón el punto de malla cae en la meseta (531 m) y inflaría el techo ~95 m. */
+    if (PLACE.elevRef != null) ELEV = PLACE.elevRef;
+    else if (typeof main.elevation === "number") ELEV = main.elevation;
     ROWS = buildSeries(main.hourly, "");
     enrichPhoto(ROWS);
     SERIES = [{ id: "best_match", name: "best_match", res: "mezcla automática", rows: ROWS }];
@@ -1806,6 +1880,29 @@ setRange(lsGet(LS_RNG) === "48" ? 48 : 168, false);
 setOrder(lsGet(LS_ORD) === "fog" ? "fog" : "photo", false);
 if (!lsGet(LS_KEY)) lsSet(LS_KEY, AEMET_KEY_DEFAULT);
 refreshCam();
+/* ---------- selector de lugar ---------- */
+function paintPlaceChrome() {
+  $("h1").textContent = "Niebla en " + PLACE.name;
+  $("eyebrow").textContent = PLACE.eyebrow;
+  $("sub").textContent = PLACE.sub;
+  $("map-title").textContent = "Mapa de niebla de " + PLACE.name;
+  $("cam-card").hidden = !PLACE.camera;
+  document.title = "Niebla en " + PLACE.name;
+  document.querySelectorAll("#place-seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.place === PLACE.id)));
+}
+function setPlace(id) {
+  if (!PLACES[id] || id === PLACE.id) return;
+  try { localStorage.setItem(LS_PLACE, id); } catch (e) {}
+  applyPlace(id);
+  ROWS = []; SERIES = []; WINDOWS = [];
+  paintPlaceChrome();
+  load();
+}
+$("place-seg").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-place]");
+  if (b) setPlace(b.dataset.place);
+});
+paintPlaceChrome();
 load();
 loadAemet();
 loadMetar();
