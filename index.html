@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script>try { var t = localStorage.getItem("niebla-toledo:tema"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
 <style>
 /* Layout: panel de instrumento — cabecera, veredicto, cámara en directo, curva 7 días, factores, noche a noche */
 :root {
@@ -53,6 +54,20 @@
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -18px rgba(0,0,0,.9);
   color-scheme: dark;
 }
+/* Modo madrugada: rojo sobre negro para no deslumbrarse a oscuras, y botones grandes para usar con guantes. */
+:root[data-theme="night"] {
+  --bg: #000; --surface: #120404; --surface-2: #0a0202;
+  --fg: #ff9484; --muted: #d9705f; --faint: #a8503f;
+  --line: #3a1410; --line-strong: #5e211a;
+  --accent: #c8392b; --accent-soft: #2a0b08;
+  --r0: #8a3328; --r1: #b2402f; --r2: #d44c38; --r3: #f0614b; --r4: #ff8570;
+  --shadow: none;
+  color-scheme: dark;
+}
+:root[data-theme="night"] img, :root[data-theme="night"] #fogmap { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(3) brightness(.55); }
+:root[data-theme="night"] button, :root[data-theme="night"] .seg button { min-height: 56px; min-width: 56px; font-size: 1.05rem; padding-inline: 18px; }
+:root[data-theme="night"] .seg button[aria-pressed="true"] { color: #000; background: #ff7a66; }
+:root[data-theme="night"] a { color: #ff9484; text-decoration: underline; padding: 6px 0; display: inline-block; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -308,6 +323,7 @@ details li { margin-bottom: 5px; }
     <div class="head-side">
       <p id="stamp">cargando…</p>
       <button class="ghost" id="reload" type="button">Actualizar</button>
+      <button class="ghost" id="theme" type="button" aria-label="Cambiar de tema">Tema: auto</button>
     </div>
   </header>
 
@@ -1935,6 +1951,20 @@ async function load() {
   }
 }
 
+/* Tema: auto (el del sistema) → claro → oscuro → madrugada; se recuerda en localStorage. */
+const THEMES = [[null, "auto"], ["light", "claro"], ["dark", "oscuro"], ["night", "madrugada"]];
+function applyTheme(t, save) {
+  const k = Math.max(0, THEMES.findIndex(x => x[0] === t));
+  if (THEMES[k][0]) document.documentElement.setAttribute("data-theme", THEMES[k][0]);
+  else document.documentElement.removeAttribute("data-theme");
+  $("theme").textContent = "Tema: " + THEMES[k][1];
+  if (save) { if (THEMES[k][0]) lsSet("niebla-toledo:tema", THEMES[k][0]); else lsDel("niebla-toledo:tema"); }
+  if (ROWS.length) paintChart();
+}
+$("theme").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  applyTheme(THEMES[(THEMES.findIndex(x => x[0] === cur) + 1) % THEMES.length][0], true);
+});
 $("reload").addEventListener("click", () => { load(); loadAemet(); loadMetar(); });
 $("cam-refresh").addEventListener("click", refreshCam);
 $("rng-48").addEventListener("click", () => setRange(48, true));
@@ -1973,6 +2003,7 @@ $("aemet-reset").addEventListener("click", () => {
 });
 window.addEventListener("resize", () => { if (ROWS.length) paintChart(); });
 
+applyTheme(document.documentElement.getAttribute("data-theme"), false);
 setRange(lsGet(LS_RNG) === "48" ? 48 : 168, false);
 setOrder(lsGet(LS_ORD) === "fog" ? "fog" : "photo", false);
 if (!lsGet(LS_KEY)) lsSet(LS_KEY, AEMET_KEY_DEFAULT);
