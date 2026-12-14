@@ -488,7 +488,7 @@ details li { margin-bottom: 5px; }
       <p>La probabilidad de niebla y la calidad fotográfica son dos cosas distintas: un 85 % a las cinco de la mañana es oscuridad. La puntuación de foto multiplica cuatro factores, así que basta con que uno falle para que la ventana no valga.</p>
       <ul>
         <li><b>Niebla</b> — la probabilidad horaria, escalada entre el 18 % (irrelevante) y el 80 % (saturado). Por encima de ahí, más probabilidad ya no mejora la foto.</li>
-        <li><b>Luz</b> — altura del sol calculada aquí mismo, sin API: hora dorada (de −0,8° a +6°) puntúa 1; hora azul (−6° a −0,8°), 0,72 a 1; de noche cerrada solo puntúa lo que aporte la luna, según su fase, su altura y el cielo alto que la tape. Por eso un máximo de niebla a las 05:00 de luna nueva cae casi a cero y el mismo máximo a las 08:15 se dispara.</li>
+        <li><b>Luz</b> — altura del sol calculada aquí mismo, sin API: hora dorada (de −0,8° a +6°) puntúa 1; hora azul (−6° a −0,8°), 0,72 a 1; de noche cerrada puntúa un suelo de 0,32 por la iluminación del casco (exposición larga sobre la niebla) más lo que aporte la luna, según su fase, su altura y el cielo alto que la tape. Así un máximo de niebla a las 05:00 ya puntúa, aunque el mismo máximo a las 08:15, con luz de verdad, se dispara.</li>
         <li><b>Cielo por encima</b> — <code>cloud_cover_mid</code> y <code>cloud_cover_high</code>. La nubosidad baja hace falta que no exista para que se forme la niebla, pero son las nubes medias y altas las que impiden que el sol la ilumine. Un banco perfecto bajo un cielo cubierto es una foto gris.</li>
         <li><b>Techo del banco</b> — <code>boundary_layer_height</code> sobre la cota del modelo (467 m, prácticamente el cauce del Tajo) da el techo estimado de la capa estable, y la inversión térmica (temperatura a 925 hPa menos la de superficie) dice si está realmente tapada. Con el techo entre 500 y 580 m el casco histórico (529 m) asoma por encima: el mar de nieblas. Por debajo de 500 m la niebla se queda en el cauce; por encima de 650 m la ciudad queda dentro y la toma es de inmersión.</li>
       </ul>
@@ -819,8 +819,8 @@ const RIVER = 450, CASCO = 529, MIRADOR = 620;
 function lightScore(alt, moonBoost) {
   if (alt >= -0.833) return alt <= 6 ? 1 : clamp(1 - 0.7 * ramp(alt, 6, 30), 0.3, 1);
   if (alt >= -6)     return 0.72 + 0.28 * ramp(alt, -6, -0.833);        // hora azul
-  if (alt >= -12)    return clamp(0.22 + 0.20 * ramp(alt, -12, -6) + 0.28 * moonBoost);
-  return clamp(0.05 + 0.45 * moonBoost);                                // noche: solo la luna
+  if (alt >= -12)    return clamp(0.38 + 0.22 * ramp(alt, -12, -6) + 0.28 * moonBoost);
+  return clamp(0.32 + 0.43 * moonBoost);                                // noche: luz urbana del casco + luna
 }
 function lightName(alt) {
   if (alt < -18) return "noche cerrada";
