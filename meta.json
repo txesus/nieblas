@@ -1,1 +1,1 @@
-{"updated":"2026-12-14T15:58:56.778Z","status":{"forecast":"ok","metar":"ok (48 informes)","aemet":"omitido (falta el secret AEMET_API_KEY)"}}
+{"updated":"2026-12-14T16:00:27.176Z","status":{"forecast":"omitido (ya hay una previsión reciente)","metar":"ok (48 informes)","aemet":"ok (estación 3260B, 12 observaciones)"}}
