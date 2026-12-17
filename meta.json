@@ -1,1 +1,1 @@
-{"updated":"2026-12-17T18:21:47.497Z","status":{"forecast":"ok","metar":"ok (48 informes)","aemet":"ok (estación 3260B, 12 observaciones)"}}
+{"updated":"2026-12-17T22:46:42.701Z","status":{"forecast":"ERROR: Daily API request limit exceeded. Please try again tomorrow.","metar":"ok (48 informes)","aemet":"ok (estación 3260B, 13 observaciones)"}}
